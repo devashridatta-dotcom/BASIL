@@ -1,0 +1,91 @@
+-- Native traceability roots and persistent document snippets.
+-- Apply after the existing BASIL schema is available. Legacy mapping rows remain
+-- nullable-root rows until the application migration/backfill assigns root IDs.
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS traceability_roots (
+    id SERIAL PRIMARY KEY,
+    api_id INTEGER NOT NULL REFERENCES apis(id) ON DELETE CASCADE,
+    work_item_type VARCHAR(30) NOT NULL,
+    work_item_id INTEGER NOT NULL,
+    work_item_version INTEGER NULL,
+    order_index INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS ix_traceability_roots_api_id
+    ON traceability_roots(api_id);
+
+CREATE TABLE IF NOT EXISTS traceability_snippets (
+    id SERIAL PRIMARY KEY,
+    api_id INTEGER NOT NULL REFERENCES apis(id) ON DELETE CASCADE,
+    root_id INTEGER NOT NULL REFERENCES traceability_roots(id) ON DELETE CASCADE,
+    section TEXT NOT NULL DEFAULT '',
+    offset INTEGER NOT NULL DEFAULT 0,
+    created_by_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    edited_by_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS ix_traceability_snippets_api_id
+    ON traceability_snippets(api_id);
+CREATE INDEX IF NOT EXISTS ix_traceability_snippets_root_id
+    ON traceability_snippets(root_id);
+
+CREATE TABLE IF NOT EXISTS traceability_snippets_history (
+    row_id SERIAL PRIMARY KEY,
+    id INTEGER NOT NULL,
+    api_id INTEGER NOT NULL,
+    root_id INTEGER NOT NULL,
+    section TEXT NOT NULL DEFAULT '',
+    offset INTEGER NOT NULL DEFAULT 0,
+    created_by_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    edited_by_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    version INTEGER NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_traceability_snippet_revision UNIQUE(id, version)
+);
+CREATE INDEX IF NOT EXISTS ix_traceability_snippets_history_id
+    ON traceability_snippets_history(id);
+
+ALTER TABLE sw_requirement_mapping_api
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
+    REFERENCES traceability_roots(id) ON DELETE CASCADE;
+ALTER TABLE sw_requirement_mapping_api_history
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
+
+ALTER TABLE test_specification_mapping_api
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
+    REFERENCES traceability_roots(id) ON DELETE CASCADE;
+ALTER TABLE test_specification_mapping_api_history
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
+
+ALTER TABLE test_case_mapping_api
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
+    REFERENCES traceability_roots(id) ON DELETE CASCADE;
+ALTER TABLE test_case_mapping_api_history
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
+
+ALTER TABLE justification_mapping_api
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
+    REFERENCES traceability_roots(id) ON DELETE CASCADE;
+ALTER TABLE justification_mapping_api_history
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
+
+ALTER TABLE document_mapping_api
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
+    REFERENCES traceability_roots(id) ON DELETE CASCADE;
+ALTER TABLE document_mapping_api_history
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
+
+CREATE INDEX IF NOT EXISTS ix_sw_requirement_mapping_api_root_id
+    ON sw_requirement_mapping_api(root_id);
+CREATE INDEX IF NOT EXISTS ix_test_specification_mapping_api_root_id
+    ON test_specification_mapping_api(root_id);
+CREATE INDEX IF NOT EXISTS ix_test_case_mapping_api_root_id
+    ON test_case_mapping_api(root_id);
+CREATE INDEX IF NOT EXISTS ix_justification_mapping_api_root_id
+    ON justification_mapping_api(root_id);
+CREATE INDEX IF NOT EXISTS ix_document_mapping_api_root_id
+    ON document_mapping_api(root_id);
+
+COMMIT;
