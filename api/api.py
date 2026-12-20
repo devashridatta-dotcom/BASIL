@@ -12451,10 +12451,14 @@ class SafetyAssertions(Resource):
         return api_response.return_ok()
 
     @api_response_decorator
-    @check_api_user_write_permission
-    def post(self, api_response: ApiResponse = None, user: UserModel = None,
-             dbi: db_orm.DbInterface = None):
+    def post(self, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
+        dbi = get_db()
+        user = get_active_user_from_request(data, dbi.session)
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        if user.role not in USER_ROLES_WRITE_PERMISSIONS:
+            return api_response.return_forbidden_write()
         classification = str(data.get("classification", "")).strip()
         rationale = str(data.get("rationale", "")).strip()
         if not classification or not rationale:
@@ -12467,10 +12471,14 @@ class SafetyAssertions(Resource):
         return api_response.return_created()
 
     @api_response_decorator
-    @check_api_user_write_permission
-    def put(self, api_response: ApiResponse = None, user: UserModel = None,
-            dbi: db_orm.DbInterface = None):
+    def put(self, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
+        dbi = get_db()
+        user = get_active_user_from_request(data, dbi.session)
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        if user.role not in USER_ROLES_WRITE_PERMISSIONS:
+            return api_response.return_forbidden_write()
         assertion_id = data.get("id")
         item = dbi.session.query(SafetyAssertionModel).filter(
             SafetyAssertionModel.id == assertion_id).first()
@@ -12492,10 +12500,14 @@ class SafetyAssertions(Resource):
         return api_response.return_ok()
 
     @api_response_decorator
-    @check_api_user_write_permission
-    def delete(self, api_response: ApiResponse = None, user: UserModel = None,
-               dbi: db_orm.DbInterface = None):
+    def delete(self, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
+        dbi = get_db()
+        user = get_active_user_from_request(data, dbi.session)
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        if user.role not in USER_ROLES_WRITE_PERMISSIONS:
+            return api_response.return_forbidden_write()
         item = dbi.session.query(SafetyAssertionModel).filter(
             SafetyAssertionModel.id == data.get("id")).first()
         if item is None:
@@ -12529,10 +12541,14 @@ class SafetyAssertionWorkItems(Resource):
         return api_response.return_ok()
 
     @api_response_decorator
-    @check_api_user_write_permission
-    def post(self, assertion_id: int, api_response: ApiResponse = None,
-             user: UserModel = None, dbi: db_orm.DbInterface = None):
+    def post(self, assertion_id: int, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
+        dbi = get_db()
+        user = get_active_user_from_request(data, dbi.session)
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        if user.role not in USER_ROLES_WRITE_PERMISSIONS:
+            return api_response.return_forbidden_write()
         assertion = dbi.session.query(SafetyAssertionModel).filter(
             SafetyAssertionModel.id == assertion_id).first()
         if assertion is None:
