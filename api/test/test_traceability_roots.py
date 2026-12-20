@@ -273,3 +273,26 @@ def test_external_document_changes_mark_existing_snippets_stale(
     })
     assert response.status_code == HTTPStatus.OK
     assert response.json[0]["match"] is False
+
+
+def test_duplicate_root_revision_update_returns_conflict(
+    client, client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    payload = {
+        **_auth(user_authentication), "api-id": api.id,
+        "work-item-type": "document", "work-item-id": document.id,
+    }
+    latest = client.post("/mapping/roots", json=payload)
+    pinned = client.post("/mapping/roots", json={**payload, "work-item-version": "1"})
+    assert latest.status_code == pinned.status_code == HTTPStatus.CREATED
+    assert client.post("/mapping/roots", json=payload).status_code == HTTPStatus.CONFLICT
+    response = client.put("/mapping/roots", json={
+        **payload, "root-id": pinned.json["id"], "work-item-version": "latest",
+    })
+    assert response.status_code == HTTPStatus.CONFLICT
+    roots = client.get("/mapping/roots", query_string={
+        **_auth(user_authentication), "api-id": api.id,
+    })
+    assert roots.status_code == HTTPStatus.OK
+    assert {row["version_mode"] for row in roots.json} == {"latest", "pinned"}

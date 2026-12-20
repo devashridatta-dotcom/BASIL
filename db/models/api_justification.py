@@ -134,7 +134,7 @@ def receive_after_update(mapper, connection, target):
         insert_query = insert(ApiJustificationHistoryModel).values(
             id=target.id,
             api_id=target.api_id,
-        root_id=target.root_id,
+            root_id=target.root_id,
             justification_id=target.justification_id,
             section=target.section,
             offset=target.offset,

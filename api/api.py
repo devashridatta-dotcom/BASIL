@@ -62,6 +62,7 @@ from flask_cors import CORS
 from flask_restful import Api, Resource, reqparse
 from pyaml_env import parse_config
 from sqlalchemy import String, and_, cast, or_, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import NoResultFound
 from api_response import (
     CREATED_STATUS,
@@ -12826,6 +12827,16 @@ class TraceabilityRoots(Resource):
                 ).first() is None:
                     api_response.set_message("The requested work-item revision does not exist")
                     return api_response.return_bad_request()
+            duplicate = dbi.session.query(TraceabilityRootModel.id).filter(
+                TraceabilityRootModel.api_id == api.id,
+                TraceabilityRootModel.work_item_type == root.work_item_type,
+                TraceabilityRootModel.work_item_id == root.work_item_id,
+                TraceabilityRootModel.work_item_version == version,
+                TraceabilityRootModel.id != root.id,
+            ).first()
+            if duplicate is not None:
+                api_response.set_message("This work-item revision is already a traceability root")
+                return api_response.return_conflict()
             root.work_item_version = version
         if "order-index" in data:
             try:
@@ -13109,9 +13120,13 @@ class SafetyAssertions(Resource):
             return api_response.return_unauthorized()
         if user.role not in USER_ROLES_WRITE_PERMISSIONS:
             return api_response.return_forbidden_write()
-        classification = str(data.get("classification", "")).strip()
-        rationale = str(data.get("rationale", "")).strip()
-        if not classification or not rationale:
+        classification = data.get("classification", "")
+        rationale = data.get("rationale", "")
+        if not isinstance(classification, str) or not isinstance(rationale, str):
+            api_response.set_message("classification and rationale must be strings")
+            return api_response.return_bad_request()
+        classification, rationale = classification.strip(), rationale.strip()
+        if not classification or len(classification) > 64 or not rationale:
             api_response.set_message("classification and rationale are required")
             return api_response.return_bad_request()
         item = SafetyAssertionModel(classification, rationale, user)
@@ -13134,9 +13149,13 @@ class SafetyAssertions(Resource):
             SafetyAssertionModel.id == assertion_id).first()
         if item is None:
             return api_response.return_not_found()
-        classification = str(data.get("classification", item.classification)).strip()
-        rationale = str(data.get("rationale", item.rationale)).strip()
-        if not classification or not rationale:
+        classification = data.get("classification", item.classification)
+        rationale = data.get("rationale", item.rationale)
+        if not isinstance(classification, str) or not isinstance(rationale, str):
+            api_response.set_message("classification and rationale must be strings")
+            return api_response.return_bad_request()
+        classification, rationale = classification.strip(), rationale.strip()
+        if not classification or len(classification) > 64 or not rationale:
             api_response.set_message("classification and rationale cannot be empty")
             return api_response.return_bad_request()
         if classification != item.classification or rationale != item.rationale:
@@ -13178,7 +13197,7 @@ class SafetyAssertionUsage(Resource):
     @check_api_user_read_permission
     def get(self, api: ApiModel = None, user: UserModel = None,
             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
-        targets = set()
+        targets = {("api", api.id)}
         roots = dbi.session.query(TraceabilityRootModel).filter(
             TraceabilityRootModel.api_id == api.id
         ).all()
@@ -13207,8 +13226,9 @@ class SafetyAssertionUsage(Resource):
             key = (link.work_item_type.replace("_", "-"), link.work_item_id)
             if key not in targets:
                 continue
-            assertion = dbi.session.query(SafetyAssertionModel).filter(
-                SafetyAssertionModel.id == link.safety_assertion_id
+            assertion = dbi.session.query(SafetyAssertionHistoryModel).filter(
+                SafetyAssertionHistoryModel.assertion_id == link.safety_assertion_id,
+                SafetyAssertionHistoryModel.version == link.safety_assertion_version,
             ).first()
             if assertion is None:
                 continue
@@ -13324,7 +13344,15 @@ class SafetyAssertionWorkItems(Resource):
         ).first() is None:
             api_response.set_message("The requested work-item revision does not exist")
             return api_response.return_bad_request()
+        work_item_version = str(work_item_version_number)
         version = data.get("safety_assertion_version", assertion.current_version(dbi.session))
+        if isinstance(version, bool) or not isinstance(version, (int, str)) or not str(version).isdigit():
+            api_response.set_message("safety_assertion_version must be a positive revision number")
+            return api_response.return_bad_request()
+        version = int(version)
+        if version < 1:
+            api_response.set_message("safety_assertion_version must be a positive revision number")
+            return api_response.return_bad_request()
         if dbi.session.query(SafetyAssertionHistoryModel).filter(
             SafetyAssertionHistoryModel.assertion_id == assertion_id,
             SafetyAssertionHistoryModel.version == version
@@ -13343,12 +13371,31 @@ class SafetyAssertionWorkItems(Resource):
         dbi.session.add(link)
         try:
             dbi.session.commit()
-        except Exception:
+        except IntegrityError:
             dbi.session.rollback()
             api_response.set_message("This assertion is already linked to that work-item revision")
             return api_response.return_conflict()
         api_response.set_data(link.as_dict())
         return api_response.return_created()
+
+    @api_response_decorator
+    def delete(self, assertion_id: int, api_response: ApiResponse = None):
+        data = request.get_json(force=True) or {}
+        dbi = get_db()
+        user = get_active_user_from_request(data, dbi.session)
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        if user.role not in USER_ROLES_WRITE_PERMISSIONS:
+            return api_response.return_forbidden_write()
+        link = dbi.session.query(SafetyAssertionWorkItemModel).filter(
+            SafetyAssertionWorkItemModel.id == data.get("id"),
+            SafetyAssertionWorkItemModel.safety_assertion_id == assertion_id,
+        ).first()
+        if link is None:
+            return api_response.return_not_found()
+        dbi.session.delete(link)
+        dbi.session.commit()
+        return api_response.return_ok()
 
 
 class Version(Resource):

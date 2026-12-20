@@ -179,7 +179,7 @@ def receive_after_update(mapper, connection, target):
         insert_query = insert(ApiTestSpecificationHistoryModel).values(
             id=target.id,
             api_id=target.api_id,
-        root_id=target.root_id,
+            root_id=target.root_id,
             test_specification_id=target.test_specification_id,
             section=target.section,
             offset=target.offset,

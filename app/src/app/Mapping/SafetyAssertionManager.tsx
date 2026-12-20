@@ -89,6 +89,18 @@ export const SafetyAssertionManager: React.FunctionComponent<{
     } catch (e) { setError(true); setMessage(String(e)) }
   }
 
+  const unlink = async (assertionId: number, linkId: number) => {
+    try {
+      await request('/safety-assertions/' + assertionId + '/work-items', 'DELETE', { id: linkId })
+      setMessage('Association removed.')
+      setError(false)
+      await refresh()
+    } catch (e) {
+      setError(true)
+      setMessage(String(e))
+    }
+  }
+
   const loadHistory = async (item: Assertion) => {
     try {
       const rows = await request('/safety-assertions/' + item.id + '/history')
@@ -143,6 +155,9 @@ export const SafetyAssertionManager: React.FunctionComponent<{
                 <p key={link.id} className='pf-v5-u-font-size-sm'>
                   Used by {link.work_item_type} #{link.work_item_id} · work-item v{link.work_item_version}
                   {' '}· assertion v{link.safety_assertion_version}
+                  <Button variant='link' size='sm' onClick={() => unlink(item.id, link.id)}>
+                    Remove association
+                  </Button>
                 </p>
               ))}
               {(history[item.id] || []).map((revision: any) => (
