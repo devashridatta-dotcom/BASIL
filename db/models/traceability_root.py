@@ -33,6 +33,7 @@ class TraceabilityRootModel(Base):
     @staticmethod
     def _models(work_item_type):
         import importlib
+        work_item_type = str(work_item_type).replace("-", "_")
         spec = _WORK_ITEMS.get(work_item_type)
         if spec is None:
             raise ValueError("Unsupported work-item type")
