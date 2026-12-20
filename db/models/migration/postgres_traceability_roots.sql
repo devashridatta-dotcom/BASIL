@@ -9,7 +9,9 @@ CREATE TABLE IF NOT EXISTS traceability_roots (
     work_item_type VARCHAR(30) NOT NULL,
     work_item_id INTEGER NOT NULL,
     work_item_version INTEGER NULL,
-    order_index INTEGER NOT NULL DEFAULT 0
+    order_index INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT uq_traceability_root_work_item_revision
+        UNIQUE(api_id, work_item_type, work_item_id, work_item_version)
 );
 CREATE INDEX IF NOT EXISTS ix_traceability_roots_api_id
     ON traceability_roots(api_id);
