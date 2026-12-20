@@ -13149,6 +13149,56 @@ class SafetyAssertions(Resource):
         return api_response.return_ok()
 
 
+class SafetyAssertionUsage(Resource):
+    """Return assertion links for work items visible in one software component."""
+    route = "/safety-assertions/usage"
+
+    @api_response_decorator
+    @check_api_user_read_permission
+    def get(self, api: ApiModel = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        targets = set()
+        roots = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.api_id == api.id
+        ).all()
+        for root in roots:
+            targets.add((root.work_item_type.replace("_", "-"), root.work_item_id))
+
+        direct_mapping_types = (
+            (ApiSwRequirementModel, "sw-requirement", "sw_requirement_id"),
+            (ApiTestSpecificationModel, "test-specification", "test_specification_id"),
+            (ApiTestCaseModel, "test-case", "test_case_id"),
+            (ApiJustificationModel, "justification", "justification_id"),
+            (ApiDocumentModel, "document", "document_id"),
+        )
+        for mapping_model, work_item_type, id_field in direct_mapping_types:
+            rows = dbi.session.query(mapping_model).filter(
+                mapping_model.api_id == api.id
+            ).all()
+            for row in rows:
+                targets.add((work_item_type, getattr(row, id_field)))
+
+        links = dbi.session.query(SafetyAssertionWorkItemModel).order_by(
+            SafetyAssertionWorkItemModel.id
+        ).all()
+        result = []
+        for link in links:
+            key = (link.work_item_type.replace("_", "-"), link.work_item_id)
+            if key not in targets:
+                continue
+            assertion = dbi.session.query(SafetyAssertionModel).filter(
+                SafetyAssertionModel.id == link.safety_assertion_id
+            ).first()
+            if assertion is None:
+                continue
+            item = link.as_dict()
+            item["assertion_classification"] = assertion.classification
+            item["assertion_rationale"] = assertion.rationale
+            result.append(item)
+        api_response.set_data(result)
+        return api_response.return_ok()
+
+
 class SafetyAssertionHistory(Resource):
     route = "/safety-assertions/<int:assertion_id>/history"
 
@@ -13307,6 +13357,7 @@ api.add_resource(TraceabilityRoots, TraceabilityRoots.route)
 api.add_resource(WorkItemHistory, WorkItemHistory.route)
 api.add_resource(TraceabilityRootSpecification, TraceabilityRootSpecification.route)
 api.add_resource(TraceabilitySnippets, TraceabilitySnippets.route)
+api.add_resource(SafetyAssertionUsage, SafetyAssertionUsage.route)
 api.add_resource(SafetyAssertions, SafetyAssertions.route)
 api.add_resource(SafetyAssertionHistory, SafetyAssertionHistory.route)
 api.add_resource(SafetyAssertionWorkItems, SafetyAssertionWorkItems.route)
