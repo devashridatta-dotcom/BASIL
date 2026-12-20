@@ -20,6 +20,7 @@ export const SafetyAssertionManager: React.FunctionComponent<{
 }> = ({ isOpen, onClose }) => {
   const auth = useAuth()
   const [items, setItems] = React.useState<Assertion[]>([])
+  const [usage, setUsage] = React.useState<Record<number, any[]>>({})
   const [classification, setClassification] = React.useState('QM')
   const [rationale, setRationale] = React.useState('')
   const [editingId, setEditingId] = React.useState<number | null>(null)
@@ -44,7 +45,13 @@ export const SafetyAssertionManager: React.FunctionComponent<{
   const refresh = React.useCallback(async () => {
     try {
       const data = await request('/safety-assertions')
-      setItems(Array.isArray(data) ? data : [])
+      const assertions = Array.isArray(data) ? data : []
+      setItems(assertions)
+      const associations = await Promise.all(assertions.map(async (item: Assertion) => {
+        try { return [item.id, await request('/safety-assertions/' + item.id + '/work-items')] as const }
+        catch { return [item.id, []] as const }
+      }))
+      setUsage(Object.fromEntries(associations))
     } catch (e) {
       setError(true)
       setMessage(String(e))
@@ -120,7 +127,13 @@ export const SafetyAssertionManager: React.FunctionComponent<{
             <FlexItem flex={{ default: 'flex_1' }}>
               <strong>#{item.id} · {item.classification}</strong> <Label color='blue'>v{item.version}</Label>
               <p>{item.rationale}</p>
-              <small>{item.used ? 'In use' : 'Not yet linked'}</small>
+              <small>{(usage[item.id] || []).length} linked work-item revision(s)</small>
+              {(usage[item.id] || []).map((link: any) => (
+                <p key={link.id} className='pf-v5-u-font-size-sm'>
+                  Used by {link.work_item_type} #{link.work_item_id} · work-item v{link.work_item_version}
+                  {' '}· assertion v{link.safety_assertion_version}
+                </p>
+              ))}
             </FlexItem>
             <FlexItem><Button variant='secondary' size='sm' onClick={() => edit(item)}>Revise</Button></FlexItem>
             <FlexItem><Button variant='danger' size='sm' isDisabled={item.used} onClick={() => remove(item.id)}>Delete</Button></FlexItem>
