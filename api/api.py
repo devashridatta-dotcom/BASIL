@@ -12511,7 +12511,7 @@ class TraceabilityRoots(Resource):
     def post(self, api: ApiModel = None, user: UserModel = None,
              dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
-        work_item_type = str(data.get("work-item-type", "")).strip()
+        work_item_type = str(data.get("work-item-type", "")).strip().replace("-", "_")
         work_item_id = data.get("work-item-id")
         work_item_version = data.get("work-item-version")
         if work_item_type not in {"api", "document", "justification", "sw_requirement",
@@ -12684,7 +12684,7 @@ class WorkItemHistory(Resource):
     def get(self, api: ApiModel = None, user: UserModel = None,
             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         args = get_query_string_args(request.args)
-        work_item_type = str(args.get("work_item_type", "")).strip()
+        work_item_type = str(args.get("work_item_type", args.get("work-item-type", ""))).strip().replace("-", "_")
         work_item_id = parse_int(args.get("id"))
         if work_item_id is None or work_item_id < 1:
             api_response.set_message("id must be a positive integer")
