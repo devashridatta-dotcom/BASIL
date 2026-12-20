@@ -49,7 +49,7 @@ def test_consolidated_upgrade_backfills_preserves_history_and_is_idempotent(
                 session.flush()
                 explicit_id = root.id
                 explicit = ApiSwRequirementModel(component, requirement, "Emergency braking supervision.",
-                                                  0, 100, user, root_id=root.id)
+                                                 0, 100, user, root_id=root.id)
                 session.add(explicit)
             session.flush()
             component_id, legacy_id = component.id, legacy.id
@@ -74,8 +74,10 @@ def test_consolidated_upgrade_backfills_preserves_history_and_is_idempotent(
                     f'ALTER TABLE "{table}" RENAME COLUMN "{column}" TO "{legacy_column}"'
                 )
             for table in ("apis", "apis_history"):
-                connection.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN raw_specification_url TEXT NOT NULL DEFAULT \'\'')
-                connection.execute(text(f'UPDATE "{table}" SET raw_specification_url = :url'), {"url": "" if missing_source else str(source)})
+                connection.exec_driver_sql(
+                    f'ALTER TABLE "{table}" ADD COLUMN raw_specification_url TEXT NOT NULL DEFAULT \'\'')
+                connection.execute(text(f'UPDATE "{table}" SET raw_specification_url = :url'), {
+                                   "url": "" if missing_source else str(source)})
             if not existing_custom_root:
                 for table in ("sw_requirement", "test_specification", "test_case", "justification", "document"):
                     for suffix in ("", "_history"):

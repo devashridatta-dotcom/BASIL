@@ -1047,40 +1047,16 @@ const SingleRootDynamicViewTable: React.FunctionComponent<MappingDynamicViewTabl
               </Flex>
             </Flex>
           </CardBody>
-          {firstSnippet &&
-            (firstSnippet[Constants._SRs_]?.length > 0 ||
-              firstSnippet[Constants._TSs_]?.length > 0 ||
-              firstSnippet[Constants._TCs_]?.length > 0) && (
-              <CardBody>
-                {renderNestedSwRequirements(
-                  firstSnippet[Constants._SRs_],
-                  firstSnippet.section,
-                  firstSnippet.offset,
-                  Constants._SR,
-                  '',
-                  srGroup,
-                  Constants._SR
-                )}
-                {renderNestedTestSpecifications(
-                  firstSnippet[Constants._TSs_],
-                  firstSnippet.section,
-                  firstSnippet.offset,
-                  Constants._SR,
-                  '',
-                  srGroup,
-                  Constants._SR
-                )}
-                {renderNestedTestCases(
-                  firstSnippet[Constants._TCs_],
-                  firstSnippet.section,
-                  firstSnippet.offset,
-                  Constants._SR,
-                  '',
-                  srGroup,
-                  Constants._SR
-                )}
-              </CardBody>
-            )}
+          {(srGroup.snippets || []).filter((snippet) => snippet.match).map((snippet) => (
+            <CardBody key={snippet.relation_id}>
+              {renderNestedSwRequirements(snippet[Constants._SRs_], snippet.section, snippet.offset,
+                Constants._SR, '', { ...srGroup, snippets: [snippet] }, Constants._SR)}
+              {renderNestedTestSpecifications(snippet[Constants._TSs_], snippet.section, snippet.offset,
+                Constants._SR, '', { ...srGroup, snippets: [snippet] }, Constants._SR)}
+              {renderNestedTestCases(snippet[Constants._TCs_], snippet.section, snippet.offset,
+                Constants._SR, '', { ...srGroup, snippets: [snippet] }, Constants._SR)}
+            </CardBody>
+          ))}
         </Card>
         <Divider />
       </React.Fragment>
@@ -1197,6 +1173,12 @@ const SingleRootDynamicViewTable: React.FunctionComponent<MappingDynamicViewTabl
               </Flex>
             </Flex>
           </CardBody>
+          {(tsGroup.snippets || []).filter((snippet) => snippet.match && snippet[Constants._TCs_]?.length).map((snippet) => (
+            <CardBody key={snippet.relation_id}>
+              {renderNestedTestCases(snippet[Constants._TCs_], snippet.section, snippet.offset,
+                Constants._TS, '', { ...tsGroup, snippets: [snippet] }, Constants._TS)}
+            </CardBody>
+          ))}
         </Card>
         <Divider />
       </React.Fragment>

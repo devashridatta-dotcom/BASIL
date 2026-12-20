@@ -41,6 +41,8 @@ def assign_fixture_mapping_roots(session, flush_context, instances):
 
 
 def root_id_for_component(component_id):
+    if isinstance(component_id, bool) or not str(component_id).isdigit() or int(component_id) < 1:
+        return None
     dbi = DbInterface("test")
     try:
         root = dbi.session.query(TraceabilityRootModel).filter_by(api_id=component_id).order_by(

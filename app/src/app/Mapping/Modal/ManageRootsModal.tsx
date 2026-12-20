@@ -62,6 +62,7 @@ export const ManageRootsModal: React.FunctionComponent<{
   const [orderIndex, setOrderIndex] = React.useState('0')
   const [documentTitle, setDocumentTitle] = React.useState('')
   const [documentUrl, setDocumentUrl] = React.useState('')
+  const [rootOrders, setRootOrders] = React.useState<Record<number, string>>({})
   const [rootVersions, setRootVersions] = React.useState<Record<number, string>>({})
   const [message, setMessage] = React.useState('')
   const [isError, setIsError] = React.useState(false)
@@ -82,7 +83,7 @@ export const ManageRootsModal: React.FunctionComponent<{
     })
     const payload = await response.json().catch(() => ({}))
     if (!Constants.isHttpSuccessStatus(response.status)) {
-      throw new Error(payload.message || payload.error || response.statusText)
+      throw new Error(typeof payload === 'string' ? payload : payload?.message || payload?.error || response.statusText)
     }
     return payload
   }
@@ -326,7 +327,8 @@ export const ManageRootsModal: React.FunctionComponent<{
       await request('/mapping/roots', 'PUT', {
         'api-id': api.id,
         'root-id': root.id,
-        'work-item-version': rootVersions[root.id] ?? root.work_item_version ?? 'latest'
+        'work-item-version': rootVersions[root.id] ?? root.work_item_version ?? 'latest',
+        'order-index': Number(rootOrders[root.id] ?? root.order_index)
       })
       setMessage('Root revision setting updated.')
       setIsError(false)
@@ -391,6 +393,7 @@ export const ManageRootsModal: React.FunctionComponent<{
                 value={workItemType}
                 onChange={(_event, value) => {
                   setWorkItemType(value)
+                  setCandidates([])
                   setWorkItemId('')
                   setSearch('')
                 }}
@@ -529,7 +532,9 @@ export const ManageRootsModal: React.FunctionComponent<{
                 </FormSelect>
               </FlexItem>
               <FlexItem>
-                <Button size='sm' variant='secondary' isDisabled={!canWrite} onClick={() => saveRoot(root)}>
+                <TextInput aria-label={'Order for root ' + root.id} value={rootOrders[root.id] ?? String(root.order_index)}
+                onChange={(_event, value) => setRootOrders((previous) => ({ ...previous, [root.id]: value }))} />
+              <Button size='sm' variant='secondary' isDisabled={!canWrite || !/^\d+$/.test(rootOrders[root.id] ?? String(root.order_index))} onClick={() => saveRoot(root)}>
                   Save revision
                 </Button>
               </FlexItem>

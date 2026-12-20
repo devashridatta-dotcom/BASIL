@@ -893,14 +893,19 @@ class SPDXManager:
                 comment=f"BASIL traceability root {root.id}",
                 description=f"{root.work_item_type} revision {root.work_item_version or 'latest'}",
                 purpose="specification", copyright_text="",
+                external_identifiers=[SPDXExternalIdentifier(
+                    identifier=f"basil:traceability_roots:{root.id}", comment="BASIL traceability root identity",
+                )],
                 verified_using=[self.make_hash_object(data_dict=root_data)], creation_info=creation_info,
             )
             self._root_files[(api.id, root.id)] = root_file
             self.add_to_sbom(root_file)
+            root_context = dict(root_data)
+            root_context["root_id"] = root_context.pop("id")
             self.add_to_sbom(SPDXAnnotation(
                 spdx_id=f"spdx:annotation:basil:api:{api.id}:root:{root.id}",
                 name="BASIL traceability root and revision context", subject=root_file,
-                object=root_data, creation_info=creation_info,
+                object=self.clean_entity_annotation_dict(root_context), creation_info=creation_info,
             ))
             self.addRelationship(from_element=file_api, to=[root_file],
                                  relationship_type=SpdxRelationshipType.HAS_DOCUMENTATION)

@@ -5,6 +5,11 @@ import pytest
 
 from db.models.api import ApiModel
 from db.models.api_sw_requirement import ApiSwRequirementModel
+from db.models.api_test_specification import ApiTestSpecificationModel
+from db.models.sw_requirement_sw_requirement import SwRequirementSwRequirementModel
+from db.models.test_case import TestCaseModel
+from db.models.test_specification import TestSpecificationModel
+from db.models.test_specification_test_case import TestSpecificationTestCaseModel
 from db.models.document import DocumentModel
 from db.models.sw_requirement import SwRequirementModel
 from db.models.traceability_root import TraceabilityRootModel
@@ -104,3 +109,43 @@ def test_root_picker_search_is_authenticated_by_component_read_policy(
     })
     assert response.status_code == HTTPStatus.OK
     assert isinstance(response.json, list)
+
+
+def test_dynamic_endpoint_preserves_indirect_mappings_in_their_own_root(
+    client, client_db, user_authentication, tmp_path
+):
+    auth, user, component, roots, mappings, _ = _context(client_db, user_authentication, tmp_path)
+    child_requirement = SwRequirementModel("Brake sensor integrity", "Monitor input integrity.", user)
+    specification = TestSpecificationModel("Braking verification", "Train configured", "Apply braking", "Stops safely", user)
+    case = TestCaseModel("", "", "Brake intervention", "Check emergency braking.", user)
+    client_db.session.add_all([child_requirement, specification, case])
+    client_db.session.flush()
+    child = SwRequirementSwRequirementModel(mappings[0], None, child_requirement, 100, user)
+    direct_ts = ApiTestSpecificationModel(component, specification, "gamma", 11, 100, user, root_id=roots[1].id)
+    client_db.session.add_all([child, direct_ts])
+    client_db.session.flush()
+    client_db.session.add(TestSpecificationTestCaseModel(direct_ts, None, case, 100, user))
+    client_db.session.commit()
+    response = client.get("/mapping/root/dynamic-view", query_string={**auth, "api-id": component.id})
+    assert response.status_code == HTTPStatus.OK
+    by_root = {view["root"]["id"]: view for view in response.json["root_views"]}
+    first_children = by_root[roots[0].id]["sw_requirements"][0]["snippets"][0]["sw_requirements"]
+    assert [item["sw_requirement"]["id"] for item in first_children] == [child_requirement.id]
+    assert by_root[roots[1].id]["sw_requirements"][0]["snippets"][0]["sw_requirements"] == []
+    cases = by_root[roots[1].id]["test_specifications"][0]["snippets"][0]["test_cases"]
+    assert [item["test_case"]["id"] for item in cases] == [case.id]
+
+
+def test_spdx_keeps_same_url_and_range_distinct_for_different_roots(
+    client_db, user_authentication, tmp_path
+):
+    _, user, component, roots, _, sources = _context(client_db, user_authentication, tmp_path)
+    second_document = client_db.session.get(DocumentModel, roots[1].work_item_id)
+    second_document.url = str(sources[0])
+    roots[1].work_item_version = None
+    client_db.session.commit()
+    manager = SPDXManager(user=user, library_name="railway", apis=[component], dbi=client_db)
+    snippets = [item for item in manager.sbom if isinstance(item, SPDXSnippet)]
+    assert len(snippets) == 2
+    assert len({item.from_file.spdx_id for item in snippets}) == 2
+    assert {item.name for item in snippets} == {str(sources[0])}

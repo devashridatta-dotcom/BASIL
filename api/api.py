@@ -3836,38 +3836,39 @@ class ApiSpecification(Resource):
 
 def resolve_traceability_root_for_mapping(dbi, api, request_data, section, offset):
     """Resolve a direct mapping to a configured root of the same component."""
-    requested_root_id = request_data.get("root-id")
-    if requested_root_id not in (None, ""):
-        root_id = parse_int(requested_root_id)
-        if root_id is None:
-            return None, "root-id must be a positive integer"
-        root = dbi.session.query(TraceabilityRootModel).filter(
-            TraceabilityRootModel.id == root_id,
-            TraceabilityRootModel.api_id == api.id,
-        ).with_for_update().first()
-        return (root, None) if root is not None else (None, "Traceability root not found")
+    with dbi.session.no_autoflush:
+        requested_root_id = request_data.get("root-id")
+        if requested_root_id not in (None, ""):
+            root_id = parse_int(requested_root_id)
+            if root_id is None:
+                return None, "root-id must be a positive integer"
+            root = dbi.session.query(TraceabilityRootModel).filter(
+                TraceabilityRootModel.id == root_id,
+                TraceabilityRootModel.api_id == api.id,
+            ).with_for_update().first()
+            return (root, None) if root is not None else (None, "Traceability root not found")
 
-    roots = dbi.session.query(TraceabilityRootModel).filter(
-        TraceabilityRootModel.api_id == api.id
-    ).with_for_update().all()
-    if not roots:
-        return None, "Configure a traceability root before mapping work items"
-    if len(roots) == 1:
-        return roots[0], None
+        roots = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.api_id == api.id
+        ).with_for_update().all()
+        if not roots:
+            return None, "Configure a traceability root before mapping work items"
+        if len(roots) == 1:
+            return roots[0], None
 
-    candidates = []
-    for root in roots:
-        if root.work_item_type != "document":
-            continue
-        item = root.resolve_work_item(dbi.session)
-        if item is None:
-            continue
-        specification = get_api_specification(item.get("url", ""))
-        if specification is not None and offset >= 0 and specification[offset:offset + len(section)] == section:
-            candidates.append(root)
-    if len(candidates) == 1:
-        return candidates[0], None
-    return None, "root-id is required when a mapping could belong to multiple traceability roots"
+        candidates = []
+        for root in roots:
+            if root.work_item_type != "document":
+                continue
+            item = root.resolve_work_item(dbi.session)
+            if item is None:
+                continue
+            specification = get_api_specification(item.get("url", ""))
+            if specification is not None and offset >= 0 and specification[offset:offset + len(section)] == section:
+                candidates.append(root)
+        if len(candidates) == 1:
+            return candidates[0], None
+        return None, "root-id is required when a mapping could belong to multiple traceability roots"
 
 
 class ApiTestSpecificationsMapping(Resource):
@@ -4840,6 +4841,13 @@ def build_root_dynamic_view(dbi, api, root_id, api_specification, is_document=Tr
         .all()
     )
     grouped_tss = _group_mappings(ts_rows, _TS, "test_specification_id")
+    for group in grouped_tss:
+        for snippet in group["snippets"]:
+            children = dbi.session.query(TestSpecificationTestCaseModel).filter(
+                TestSpecificationTestCaseModel.test_specification_mapping_root_id == snippet["relation_id"]
+            ).all()
+            snippet[_TCs] = [child.as_dict(db_session=dbi.session) for child in children]
+
 
     tc_rows = (
         dbi.session.query(ApiTestCaseModel)
