@@ -759,6 +759,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
       )}
       <MappingSwRequirementModal
         api={api}
+        rootId={selectedRootId}
         modalAction={modalAction}
         modalDescription={modalDescription}
         modalFormData={modalFormData}
@@ -778,6 +779,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
       />
       <MappingTestSpecificationModal
         api={api}
+        rootId={selectedRootId}
         modalAction={modalAction}
         modalDescription={modalDescription}
         modalFormData={modalFormData}
@@ -797,6 +799,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
       />
       <MappingTestCaseModal
         api={api}
+        rootId={selectedRootId}
         modalAction={modalAction}
         modalDescription={modalDescription}
         modalFormData={modalFormData}
@@ -816,6 +819,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
       />
       <MappingJustificationModal
         api={api}
+        rootId={selectedRootId}
         modalAction={modalAction}
         modalDescription={modalDescription}
         modalFormData={modalFormData}
@@ -844,6 +848,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
       />
       <MappingDocumentModal
         api={api}
+        rootId={selectedRootId}
         modalAction={modalAction}
         modalDescription={modalDescription}
         modalFormData={modalFormData}
