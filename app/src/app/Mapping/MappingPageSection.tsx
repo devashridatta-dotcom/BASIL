@@ -1,7 +1,7 @@
 import * as React from 'react'
 import * as Constants from '../Constants/constants'
 import { useAuth } from '@app/User/AuthProvider'
-import { Button, Card, CardBody, Flex, FlexItem, PageSection, Title } from '@patternfly/react-core'
+import { Button, Card, CardBody, Flex, FlexItem, FormSelect, FormSelectOption, PageSection, Title } from '@patternfly/react-core'
 import { APIExportSPDXModal } from './Modal/APIExportSPDXModal'
 import { APIExportHTMLModal } from './Modal/APIExportHTMLModal'
 import { MappingListingTable } from './MappingListingTable'
@@ -38,6 +38,10 @@ export interface MappingPageSectionProps {
   setMappingViewSelectValueOld
   totalCoverage
   api
+  traceabilityRoots
+  selectedRootId
+  setSelectedRootId
+  refreshRoots
   setModalNotificationShowState
   setModalNotificationTitle
   setModalNotificationMessage
@@ -53,6 +57,10 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
   setMappingViewSelectValueOld,
   totalCoverage,
   api,
+  traceabilityRoots = [],
+  selectedRootId = '',
+  setSelectedRootId,
+  refreshRoots,
   setModalNotificationShowState,
   setModalNotificationTitle,
   setModalNotificationMessage
@@ -642,6 +650,16 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
                       onClick={() => setManageRootsOpen(true)}>Manage Roots</Button>
                   </FlexItem>
                   <FlexItem>
+                    <FormSelect id='select-active-traceability-root' value={selectedRootId}
+                      onChange={(_event, value) => setSelectedRootId(value)}
+                      aria-label='Active traceability root'>
+                      {traceabilityRoots.map((root) => (
+                        <FormSelectOption key={root.id} value={String(root.id)}
+                          label={`${root.work_item_type} #${root.work_item_id} · ${root.version_mode}`} />
+                      ))}
+                    </FormSelect>
+                  </FlexItem>
+                  <FlexItem>
                     <Button variant='secondary' id='btn-safety-assertions'
                       onClick={() => setSafetyAssertionManagerOpen(true)}>Safety Assertions</Button>
                   </FlexItem>
@@ -653,7 +671,8 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
         <SafetyAssertionManager isOpen={safetyAssertionManagerOpen}
           onClose={() => setSafetyAssertionManagerOpen(false)} />
         <ManageRootsModal api={api} isOpen={manageRootsOpen}
-          onClose={() => setManageRootsOpen(false)} loadMappingData={loadMappingData} />
+          onClose={() => setManageRootsOpen(false)} loadMappingData={loadMappingData}
+          onRootsChanged={refreshRoots} />
         <Card>
           <CardBody>
             <Flex>
