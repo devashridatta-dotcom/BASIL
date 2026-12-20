@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, delete, event, insert, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, delete, event, insert, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db.models.db_base import Base
@@ -84,6 +84,7 @@ def _snippet_before_delete(mapper, connection, target):
 
 class TraceabilitySnippetHistoryModel(Base):
     __tablename__ = "traceability_snippets_history"
+    __table_args__ = (UniqueConstraint("id", "version", name="uq_traceability_snippet_revision"),)
     extend_existing = True
 
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
