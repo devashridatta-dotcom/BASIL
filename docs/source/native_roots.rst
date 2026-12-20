@@ -11,7 +11,7 @@ Choose a work-item type and search existing items by title, description or ID.
 Documents, Software Requirements, Test Specifications, Test Cases and
 Justifications can be roots. For a new plain-text document, enter a URL or select
 an uploaded file. Choose **Latest revision** or an explicit revision from the
-history dropdown. Existing roots can be filtered, reordered through the API,
+history dropdown. Existing roots can be filtered, reordered,
 repinned, or removed after their dependent mappings have been removed.
 
 The root list displays source-load status, coverage and its weight in component

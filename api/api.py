@@ -4044,7 +4044,10 @@ class ApiTestSpecificationsMapping(Resource):
         try:
             test_specification_mapping_root = (
                 dbi.session.query(ApiTestSpecificationModel)
-                .filter(ApiTestSpecificationModel.id == request_data["relation-id"], ApiTestSpecificationModel.api_id == api.id)
+                .filter(
+                    ApiTestSpecificationModel.id == request_data["relation-id"],
+                    ApiTestSpecificationModel.api_id == api.id,
+                )
                 .one()
             )
         except NoResultFound:
@@ -4340,7 +4343,12 @@ class ApiTestCasesMapping(Resource):
 
         try:
             test_case_mapping_root = (
-                dbi.session.query(ApiTestCaseModel).filter(ApiTestCaseModel.id == request_data["relation-id"], ApiTestCaseModel.api_id == api.id).one()
+                dbi.session.query(ApiTestCaseModel)
+                .filter(
+                    ApiTestCaseModel.id == request_data["relation-id"],
+                    ApiTestCaseModel.api_id == api.id,
+                )
+                .one()
             )
             test_case = test_case_mapping_root.test_case
         except NoResultFound:
@@ -5087,7 +5095,10 @@ class ApiJustificationsMapping(Resource):
         try:
             justification_mapping_root = (
                 dbi.session.query(ApiJustificationModel)
-                .filter(ApiJustificationModel.id == request_data["relation-id"], ApiJustificationModel.api_id == api.id)
+                .filter(
+                    ApiJustificationModel.id == request_data["relation-id"],
+                    ApiJustificationModel.api_id == api.id,
+                )
                 .one()
             )
         except NoResultFound:
@@ -5389,7 +5400,12 @@ class ApiDocumentsMapping(Resource):
         # check if api ...
         try:
             document_mapping_root = (
-                dbi.session.query(ApiDocumentModel).filter(ApiDocumentModel.id == request_data["relation-id"], ApiDocumentModel.api_id == api.id).one()
+                dbi.session.query(ApiDocumentModel)
+                .filter(
+                    ApiDocumentModel.id == request_data["relation-id"],
+                    ApiDocumentModel.api_id == api.id,
+                )
+                .one()
             )
         except NoResultFound:
             api_response.set_message(
@@ -5675,7 +5691,10 @@ class ApiSwRequirementsMapping(Resource):
         try:
             sw_requirement_mapping_root = (
                 dbi.session.query(ApiSwRequirementModel)
-                .filter(ApiSwRequirementModel.id == request_data["relation-id"], ApiSwRequirementModel.api_id == api.id)
+                .filter(
+                    ApiSwRequirementModel.id == request_data["relation-id"],
+                    ApiSwRequirementModel.api_id == api.id,
+                )
                 .one()
             )
         except NoResultFound:

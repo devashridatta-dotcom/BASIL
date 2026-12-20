@@ -27,7 +27,7 @@ describe('Root specification operation permissions', () => {
       expect(query.has('token')).to.eq(true)
       expect(response.statusCode).to.eq(200)
     })
-    cy.get('[aria-label="Root specification analysis"]').should('be.visible')
+    cy.get('[aria-label="Root specification analysis"]').scrollIntoView().should('be.visible')
     cy.contains('button', 'Repair offsets').click()
     cy.wait('@repairRoot').its('response.statusCode').should('eq', 200)
     cy.wait('@checkRoot').its('response.statusCode').should('eq', 200)

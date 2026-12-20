@@ -36,17 +36,26 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
         roots.push(response.body.id)
         cy.contains('strong', '#' + response.body.id + ' ·').closest('.pf-v5-u-py-md')
           .contains('button', 'Manage snippets').click()
+        cy.contains('h3', 'Document snippets · root #' + response.body.id).should('exist')
       })
       cy.get('#traceability-root-snippet-specification').invoke('text').then((text) => {
         expect(text.length).to.be.greaterThan(100)
         specification = text
         const offset = index === 0 ? 0 : 25
-        cy.get('#traceability-root-snippet-text').type(text.slice(offset, offset + 20), { parseSpecialCharSequences: false })
+        cy.get('#traceability-root-snippet-text').clear()
+          .type(text.slice(offset, offset + 20), { parseSpecialCharSequences: false })
+          .should('have.value', text.slice(offset, offset + 20))
         cy.get('#traceability-root-snippet-offset').clear().type(String(offset))
       })
       cy.intercept('POST', '**/mapping/roots/snippets').as('createIndependentSnippet')
       cy.contains('button', 'Add snippet').click()
-      cy.wait('@createIndependentSnippet').its('response.statusCode').should('eq', 201)
+      cy.wait('@createIndependentSnippet').then(({ request, response }) => {
+        expect(response.statusCode, JSON.stringify({
+          root: request.body['root-id'], section: request.body.section,
+          offset: request.body.offset, result: response.body
+        })).to.eq(201)
+        cy.contains('p', '#' + response.body.id + ' · offset ' + response.body.offset).should('exist')
+      })
       cy.contains('button', 'Close snippets').click()
     }
     cy.then(() => {
