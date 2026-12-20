@@ -12510,6 +12510,132 @@ class CustomActions(Resource):
 
 
 
+
+def get_root_traceability_sections(dbi, api):
+    """Build the traceability matrix independently for each configured root.
+
+    A legacy API without configured roots is represented as one implicit document
+    root, preserving the existing reference-document behavior during migration.
+    """
+    roots = dbi.session.query(TraceabilityRootModel).filter(
+        TraceabilityRootModel.api_id == api.id
+    ).order_by(TraceabilityRootModel.order_index, TraceabilityRootModel.id).all()
+    root_records = roots if roots else [None]
+    result_roots = []
+    sections_by_root = {}
+    unmapped_by_root = {}
+    weighted_coverage = 0.0
+    total_weight = 0
+
+    mapping_specs = (
+        (ApiSwRequirementModel, _SRs),
+        (ApiTestSpecificationModel, _TSs),
+        (ApiTestCaseModel, _TCs),
+        (ApiJustificationModel, _Js),
+        (ApiDocumentModel, _Ds),
+    )
+
+    for root in root_records:
+        root_id = root.id if root is not None else None
+        root_type = root.work_item_type if root is not None else "document"
+        root_item = root.resolve_work_item(dbi.session) if root is not None else None
+
+        if root is None:
+            specification = get_api_specification(api.raw_specification_url)
+            root_data = {
+                "id": 0, "api_id": api.id, "work_item_type": "document",
+                "work_item_id": None, "work_item_version": None,
+                "version_mode": "legacy", "order_index": 0,
+                "work_item": {"url": api.raw_specification_url},
+                "available": specification is not None,
+            }
+        elif root_type == "document":
+            specification = get_api_specification(root_item.get("url", "")) if root_item else None
+            root_data = root.as_dict(dbi.session)
+        else:
+            # A non-document root is represented by one synthetic unit-length section.
+            specification = "\u200b"
+            root_data = root.as_dict(dbi.session)
+
+        result_roots.append(root_data)
+        root_key = str(root_id if root_id is not None else 0)
+        if specification is None:
+            sections_by_root[root_key] = []
+            unmapped_by_root[root_key] = []
+            continue
+
+        mapping = {_A: api.as_dict(), _SRs: [], _TSs: [], _TCs: [], _Js: [], _Ds: []}
+        for mapping_model, mapping_key in mapping_specs:
+            query = dbi.session.query(mapping_model).filter(mapping_model.api_id == api.id)
+            if root_id is None:
+                query = query.filter(mapping_model.root_id.is_(None))
+            else:
+                query = query.filter(mapping_model.root_id == root_id)
+            rows = query.order_by(mapping_model.offset.asc()).all()
+            for row in rows:
+                row_data = row.as_dict(db_session=dbi.session)
+                if root_type != "document":
+                    row_data["section"] = "\u200b"
+                    row_data["offset"] = 0
+                    row_data["match"] = True
+                else:
+                    offset = row_data["offset"]
+                    section = row_data["section"]
+                    row_data["match"] = (
+                        offset >= 0 and specification[offset:offset + len(section)] == section
+                    )
+                mapping[mapping_key].append(row_data)
+
+        snippets = []
+        if root is not None and root_type == "document":
+            snippets = [
+                item.as_dict(dbi.session)
+                for item in dbi.session.query(TraceabilitySnippetModel).filter(
+                    TraceabilitySnippetModel.root_id == root.id
+                ).order_by(TraceabilitySnippetModel.offset, TraceabilitySnippetModel.id).all()
+            ]
+
+        mapped_sections = get_split_sections(
+            specification, mapping, [_SR, _TS, _TC, _J, _D], snippets
+        )
+        unmapped_sections = []
+        for mapping_key in (_SRs, _TSs, _TCs, _Js, _Ds):
+            unmapped_sections.extend([item for item in mapping[mapping_key] if not item["match"]])
+
+        for mapped_section in mapped_sections:
+            for index, document_mapping in enumerate(mapped_section[_Ds]):
+                mapped_section[_Ds][index] = get_document_children(dbi, document_mapping)
+            for index, requirement_mapping in enumerate(mapped_section[_SRs]):
+                mapped_section[_SRs][index] = get_sw_requirement_children(dbi, requirement_mapping)
+
+        root_weight = max(len(specification), 1)
+        root_coverage = sum(
+            section["covered"] * len(section["section"]) for section in mapped_sections
+        )
+        weighted_coverage += root_coverage
+        total_weight += root_weight
+        sections_by_root[root_key] = mapped_sections
+        unmapped_by_root[root_key] = unmapped_sections
+
+    return {
+        "roots": result_roots,
+        "sections": sections_by_root,
+        "unmapped": unmapped_by_root,
+        "total_coverage": round(weighted_coverage / total_weight, 2) if total_weight else 0,
+    }
+
+
+class RootTraceabilityMapping(Resource):
+    route = "/mapping/root/specifications"
+
+    @api_response_decorator
+    @check_api_user_read_permission
+    def get(self, api: ApiModel = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        api_response.set_data(get_root_traceability_sections(dbi, api))
+        return api_response.return_ok()
+
+
 class TraceabilityRoots(Resource):
     """Manage the ordered work-item roots for an API's traceability matrix."""
     route = "/mapping/roots"
@@ -13122,6 +13248,7 @@ api.add_resource(HTMLExportDownload, HTMLExportDownload.route)
 api.add_resource(Document, Document.route)
 api.add_resource(RemoteDocument, RemoteDocument.route)
 api.add_resource(Justification, Justification.route)
+api.add_resource(RootTraceabilityMapping, RootTraceabilityMapping.route)
 api.add_resource(TraceabilityRoots, TraceabilityRoots.route)
 api.add_resource(WorkItemHistory, WorkItemHistory.route)
 api.add_resource(TraceabilityRootSpecification, TraceabilityRootSpecification.route)
