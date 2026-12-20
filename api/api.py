@@ -2944,6 +2944,23 @@ class CommentMentionableUsers(Resource):
         return api_response.return_ok()
 
 
+def legacy_specification_context_is_supported(dbi, api):
+    """Keep the original document workflow valid after the additive backfill."""
+    roots = dbi.session.query(TraceabilityRootModel).filter(
+        TraceabilityRootModel.api_id == api.id
+    ).all()
+    if not roots:
+        return True
+    if len(roots) != 1:
+        return False
+    root = roots[0]
+    if root.work_item_type != "document" or root.work_item_version is not None:
+        return False
+    item = root.resolve_work_item(dbi.session)
+    return bool(item and item.get("title") == f"BASIL legacy root for API {api.id}"
+                and item.get("url") == api.raw_specification_url)
+
+
 class CheckSpecification(Resource):
     route = "/apis/check-specification"
     fields = ["id"]
@@ -2962,21 +2979,37 @@ class CheckSpecification(Resource):
             api_response.set_missing_fields(wrong_fields)
             return api_response.return_bad_request_missing_fields()
 
+        component_id = parse_int(request_data["id"])
+        if component_id is None or component_id < 1:
+            api_response.set_message("id must be a positive integer")
+            return api_response.return_bad_request()
         dbi = get_db()
 
-        query = dbi.session.query(ApiModel).filter(ApiModel.id == request_data["id"])
+        query = dbi.session.query(ApiModel).filter(ApiModel.id == component_id)
         apis = query.all()
 
         if len(apis) != 1:
             return api_response.return_not_found_sw_component()
 
         api = apis[0]
+        user = get_active_user_from_request(request_data, dbi.session)
+        if "r" not in get_api_user_permissions(api, user, dbi.session):
+            return api_response.return_forbidden_read()
+
+        if not legacy_specification_context_is_supported(dbi, api):
+            api_response.set_message(
+                "Root-scoped specification checking is not implemented; "
+                "the legacy operation cannot process this traceability root configuration"
+            )
+            return api_response.return_conflict()
 
         if "url" in request_data.keys():
             spec = get_api_specification(request_data["url"])
         else:
             spec = get_api_specification(api.raw_specification_url)
 
+        if spec is None:
+            return api_response.return_not_found()
         ret = check_direct_work_items_against_another_spec_file(dbi.session, spec, api)
         api_response.set_data(ret)
         return api_response.return_ok()
@@ -3120,17 +3153,37 @@ class FixNewSpecificationWarnings(Resource):
             api_response.set_missing_fields(wrong_fields)
             return api_response.return_bad_request_missing_fields()
 
+        component_id = parse_int(request_data["id"])
+        if component_id is None or component_id < 1:
+            api_response.set_message("id must be a positive integer")
+            return api_response.return_bad_request()
         dbi = get_db()
 
-        query = dbi.session.query(ApiModel).filter(ApiModel.id == request_data["id"])
+        query = dbi.session.query(ApiModel).filter(ApiModel.id == component_id)
         apis = query.all()
 
         if len(apis) != 1:
             return api_response.return_not_found_sw_component()
 
         api = apis[0]
+        user = get_active_user_from_request(request_data, dbi.session)
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        if user.role not in USER_ROLES_WRITE_PERMISSIONS or "w" not in get_api_user_permissions(
+            api, user, dbi.session
+        ):
+            return api_response.return_forbidden_write()
+
+        if not legacy_specification_context_is_supported(dbi, api):
+            api_response.set_message(
+                "Root-scoped specification repair is not implemented; "
+                "the legacy operation cannot process this traceability root configuration"
+            )
+            return api_response.return_conflict()
 
         spec = get_api_specification(api.raw_specification_url)
+        if spec is None:
+            return api_response.return_not_found()
 
         analysis = check_direct_work_items_against_another_spec_file(dbi.session, spec, api)
 
@@ -3143,6 +3196,8 @@ class FixNewSpecificationWarnings(Resource):
             )
             if len(sr_all) == 1:
                 sr_all[0].offset = analysis["sw-requirements"]["warning"][i]["new-offset"]
+                sr_all[0].edited_by = user
+                sr_all[0].edited_by_id = user.id
                 dbi.session.commit()
 
         # ApiTestSpecification
@@ -3154,6 +3209,8 @@ class FixNewSpecificationWarnings(Resource):
             )
             if len(ts_all) == 1:
                 ts_all[0].offset = analysis["test-specifications"]["warning"][i]["new-offset"]
+                ts_all[0].edited_by = user
+                ts_all[0].edited_by_id = user.id
                 dbi.session.commit()
 
         # ApiTestCase
@@ -3165,6 +3222,8 @@ class FixNewSpecificationWarnings(Resource):
             )
             if len(tc_all) == 1:
                 tc_all[0].offset = analysis["test-cases"]["warning"][i]["new-offset"]
+                tc_all[0].edited_by = user
+                tc_all[0].edited_by_id = user.id
                 dbi.session.commit()
 
         # ApiJustification
@@ -3176,6 +3235,8 @@ class FixNewSpecificationWarnings(Resource):
             )
             if len(j_all) == 1:
                 j_all[0].offset = analysis["justifications"]["warning"][i]["new-offset"]
+                j_all[0].edited_by = user
+                j_all[0].edited_by_id = user.id
                 dbi.session.commit()
 
         # ApiDocument
@@ -3187,6 +3248,8 @@ class FixNewSpecificationWarnings(Resource):
             )
             if len(doc_all) == 1:
                 doc_all[0].offset = analysis["documents"]["warning"][i]["new-offset"]
+                doc_all[0].edited_by = user
+                doc_all[0].edited_by_id = user.id
                 dbi.session.commit()
 
         api_response.set_data(True)
@@ -3326,6 +3389,8 @@ class Api(Resource):
             source_api = dbi.session.query(ApiModel).filter(ApiModel.id == request_data["api-id"]).all()
             if len(source_api) != 1:
                 return api_response.return_not_found_api()
+            if "r" not in get_api_user_permissions(source_api[0], user, dbi.session):
+                return api_response.return_forbidden_read()
             if source_api[0].api != request_data["api"]:
                 api_response.set_message("New Api name differ from the original one")
                 return api_response.return_conflict()
@@ -3793,6 +3858,10 @@ class ApiNewVersion(Resource):
         - Clone all the work items of the software component to the new version (without the test runs)
         - Return the new software component object as dictionary
         """
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        if user.role not in USER_ROLES_WRITE_PERMISSIONS:
+            return api_response.return_forbidden_write()
         request_data = request.get_json(force=True)
         api_response.set_logger(logger)
         api_response.set_args(request_data)

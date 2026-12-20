@@ -17,6 +17,7 @@ import {
   TextInput
 } from '@patternfly/react-core'
 import * as Constants from '@app/Constants/constants'
+import { useAuth } from '@app/User/AuthProvider'
 
 export interface checkSpecResultsProps {
   checkResultData
@@ -235,6 +236,7 @@ export const APICheckSpecModal: React.FunctionComponent<APICheckSpecModalProps> 
   setModalShowState,
   api = null
 }: APICheckSpecModalProps) => {
+  const auth = useAuth()
   type validate = 'success' | 'warning' | 'error' | 'default'
 
   const [isModalOpen, setIsModalOpen] = React.useState(false)
@@ -258,7 +260,18 @@ export const APICheckSpecModal: React.FunctionComponent<APICheckSpecModalProps> 
     }
   }, [api])
 
+  const specificationQuery = (includeUrl = false) => {
+    const query = new URLSearchParams({ id: String(api?.id ?? '') })
+    if (includeUrl) query.set('url', rawSpecificationUrlValue)
+    if (auth.isLogged()) {
+      query.set('user-id', String(auth.userId))
+      query.set('token', auth.token)
+    }
+    return query.toString()
+  }
+
   const handleModalConfirm = () => {
+    setCheckResult(null)
     let sr_count = 0
     let ts_count = 0
     let tc_count = 0
@@ -270,14 +283,14 @@ export const APICheckSpecModal: React.FunctionComponent<APICheckSpecModalProps> 
       return
     } else {
       setMessageValue('')
-      fetch(
-        Constants.API_BASE_URL + Constants.API_APIS_CHECK_SPECIFICATION_ENDPOINT + '?id=' + api.id + '&url=' + rawSpecificationUrlValue,
-        {
-          method: 'GET',
-          headers: Constants.JSON_HEADER
-        }
-      )
-        .then((response) => response.json())
+      fetch(Constants.API_BASE_URL + Constants.API_APIS_CHECK_SPECIFICATION_ENDPOINT + '?' + specificationQuery(true))
+        .then(async (response) => {
+          const payload = await response.json()
+          if (!Constants.isHttpSuccessStatus(response.status)) {
+            throw new Error(typeof payload === 'string' ? payload : payload.message || response.statusText)
+          }
+          return payload
+        })
         .then((response) => {
           if (Object.keys(response).includes(Constants._SRs)) {
             setCheckResult(response)
@@ -314,13 +327,11 @@ export const APICheckSpecModal: React.FunctionComponent<APICheckSpecModalProps> 
 
   const handleFixWarnings = () => {
     setMessageValue('')
-    fetch(Constants.API_BASE_URL + Constants.API_APIS_FIX_SPECIFICATION_WARNINGS_ENDPOINT + '?id=' + api.id, {
-      method: 'GET',
-      headers: Constants.JSON_HEADER
-    })
-      .then((response) => {
+    fetch(Constants.API_BASE_URL + Constants.API_APIS_FIX_SPECIFICATION_WARNINGS_ENDPOINT + '?' + specificationQuery())
+      .then(async (response) => {
         if (!Constants.isHttpSuccessStatus(response.status)) {
-          setMessageValue(response.statusText)
+          const payload = await response.json().catch(() => null)
+          setMessageValue(typeof payload === 'string' ? payload : payload?.message || response.statusText)
         } else {
           handleModalConfirm()
         }
@@ -370,7 +381,7 @@ export const APICheckSpecModal: React.FunctionComponent<APICheckSpecModalProps> 
           <Button
             key='fix warnings'
             variant='primary'
-            isDisabled={api != null ? rawSpecificationUrlValue != api.raw_specification_url : true}
+            isDisabled={!api || !auth.isLogged() || auth.isGuest() || !api.permissions?.includes('w') || rawSpecificationUrlValue != api.raw_specification_url}
             onClick={() => handleFixWarnings()}
           >
             Fix Warnings
