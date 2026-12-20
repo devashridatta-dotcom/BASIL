@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 from db.models.api import ApiModel
 from db.models.db_base import Base
 from db.models.test_specification import TestSpecificationModel, TestSpecificationHistoryModel
@@ -18,6 +19,7 @@ class ApiTestSpecificationModel(Base):
     extend_existing = True
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
+    root_id: Mapped[Optional[int]] = mapped_column(ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=True)
     api: Mapped["ApiModel"] = relationship("ApiModel", foreign_keys="ApiTestSpecificationModel.api_id")
     test_specification_id: Mapped[int] = mapped_column(ForeignKey("test_specifications.id", ondelete="CASCADE"))
     test_specification: Mapped["TestSpecificationModel"] = relationship("TestSpecificationModel",
@@ -34,9 +36,10 @@ class ApiTestSpecificationModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
-    def __init__(self, api, test_specification, section, offset, coverage, created_by):
+    def __init__(self, api, test_specification, section, offset, coverage, created_by, root_id=None):
         self.api = api
         self.api_id = api.id
+        self.root_id = root_id
         self.test_specification = test_specification
         self.test_specification_id = test_specification.id
         self.section = section
@@ -94,6 +97,7 @@ class ApiTestSpecificationModel(Base):
     def as_dict(self, full_data=False, db_session=None):
         _dict = {'test_specification': self.test_specification.as_dict(full_data=full_data, db_session=db_session),
                  'relation_id': self.id,
+                 'root_id': self.root_id,
                  'section': self.section,
                  'offset': self.offset,
                  'coverage': self.coverage,
@@ -174,6 +178,7 @@ def receive_after_update(mapper, connection, target):
         insert_query = insert(ApiTestSpecificationHistoryModel).values(
             id=target.id,
             api_id=target.api_id,
+            root_id=target.root_id,
             test_specification_id=target.test_specification_id,
             section=target.section,
             offset=target.offset,
@@ -214,6 +219,7 @@ class ApiTestSpecificationHistoryModel(Base):
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     id: Mapped[int] = mapped_column(Integer())
     api_id: Mapped[int] = mapped_column(Integer())
+    root_id: Mapped[Optional[int]] = mapped_column(Integer(), nullable=True)
     test_specification_id: Mapped[int] = mapped_column(Integer())
     section: Mapped[str] = mapped_column(String())
     offset: Mapped[str] = mapped_column(String())
