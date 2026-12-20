@@ -98,8 +98,18 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
       expect(response.body.work_item_version).to.eq(1)
       requirementRootId = response.body.id
       cy.on('window:confirm', () => true)
+      cy.intercept('DELETE', '**/mapping/roots').as('removeNativeRoot')
+      cy.intercept('GET', '**/mapping/roots?*').as('rootsAfterRemoval')
       cy.contains('strong', '#' + requirementRootId + ' ·').closest('.pf-v5-u-py-md')
         .contains('button', 'Remove').click()
+    })
+    cy.wait('@removeNativeRoot').then(({ request, response }) => {
+      expect(request.body['root-id']).to.eq(requirementRootId)
+      expect(response.statusCode, JSON.stringify(response.body)).to.eq(200)
+    })
+    cy.wait('@rootsAfterRemoval').then(({ response }) => {
+      expect(response.statusCode).to.eq(200)
+      expect(response.body.map((root) => root.id)).not.to.include(requirementRootId)
     })
     cy.then(() => cy.contains('strong', '#' + requirementRootId + ' ·').should('not.exist'))
     cy.get('[aria-label="Close"]').last().click()

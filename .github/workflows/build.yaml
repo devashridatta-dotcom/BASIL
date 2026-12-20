@@ -158,7 +158,7 @@ jobs:
           install: false
           browser: chrome
           working-directory: ./app
-          spec: 'cypress/e2e/mapping_roots.cy.js,cypress/e2e/user_file_select.cy.js'
+          spec: 'cypress/e2e/login.cy.js,cypress/e2e/phase1_railway.cy.js,cypress/e2e/specification_permissions.cy.js,cypress/e2e/mapping_roots.cy.js,cypress/e2e/work_item_creator.cy.js'
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
 
@@ -171,6 +171,10 @@ jobs:
             app/cypress/screenshots
             api/user-files
           retention-days: 7
+
+      - name: Diagnose source-loading errors
+        if: failure()
+        run: sudo rg -n 'HTTPError|URLError|PermissionError|Traceback' /var/log/apache2/error.log | tail -n 80 || true
 
       - name: Upload apache error log
         uses: actions/upload-artifact@v4
