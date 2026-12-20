@@ -12570,6 +12570,32 @@ class SafetyAssertionWorkItems(Resource):
         except (TypeError, ValueError):
             api_response.set_message("work_item_id must be a positive integer")
             return api_response.return_bad_request()
+        work_item_models = {
+            "api": (ApiModel, ApiHistoryModel),
+            "document": (DocumentModel, DocumentHistoryModel),
+            "justification": (JustificationModel, JustificationHistoryModel),
+            "sw-requirement": (SwRequirementModel, SwRequirementHistoryModel),
+            "test-specification": (TestSpecificationModel, TestSpecificationHistoryModel),
+            "test-case": (TestCaseModel, TestCaseHistoryModel),
+        }
+        work_item_model, work_item_history_model = work_item_models[work_item_type]
+        work_item = dbi.session.query(work_item_model).filter(
+            work_item_model.id == work_item_id).first()
+        if work_item is None:
+            api_response.set_message("The requested work item does not exist")
+            return api_response.return_not_found()
+        work_item_version = str(data["work_item_version"]).strip()
+        try:
+            work_item_version_number = int(work_item_version)
+        except ValueError:
+            api_response.set_message("work_item_version must be a positive revision number")
+            return api_response.return_bad_request()
+        if work_item_version_number < 1 or dbi.session.query(work_item_history_model).filter(
+            work_item_history_model.id == work_item_id,
+            work_item_history_model.version == work_item_version_number,
+        ).first() is None:
+            api_response.set_message("The requested work-item revision does not exist")
+            return api_response.return_bad_request()
         version = data.get("safety_assertion_version", assertion.current_version(dbi.session))
         if dbi.session.query(SafetyAssertionHistoryModel).filter(
             SafetyAssertionHistoryModel.assertion_id == assertion_id,
@@ -12581,7 +12607,7 @@ class SafetyAssertionWorkItems(Resource):
             safety_assertion_version=version,
             work_item_type=work_item_type,
             work_item_id=work_item_id,
-            work_item_version=str(data["work_item_version"]).strip(),
+            work_item_version=work_item_version,
             created_by_id=user.id,
             created_by=user,
         )
