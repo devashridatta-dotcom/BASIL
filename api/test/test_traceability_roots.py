@@ -5,6 +5,8 @@ import pytest
 
 from db.models.api import ApiModel
 from db.models.document import DocumentModel
+from db.models.justification import JustificationModel
+from db.models.api_justification import ApiJustificationModel
 from db.models.traceability_root import TraceabilityRootModel
 from db.models.api_sw_requirement import ApiSwRequirementModel, ApiSwRequirementHistoryModel
 from db.models.sw_requirement import SwRequirementModel
@@ -379,3 +381,87 @@ def test_new_component_version_copies_roots_snippets_and_mapping_root_ids(
     assert client_db.session.query(ApiSwRequirementModel).filter_by(
         api_id=original_api_id, root_id=original_root_id,
     ).count() == 1
+
+
+def test_multiple_document_and_work_item_roots_have_independent_coverage(
+    client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    Path(document.url).write_text("AAAA")
+    second_source = tmp_path / "second-railway.txt"
+    second_source.write_text("BBBBBBBB")
+    user = client_db.session.query(UserModel).filter_by(
+        id=user_authentication.json["id"]
+    ).one()
+    second_document = DocumentModel("Second railway document", "Coverage test", "file", "",
+                                    str(second_source), "", 0, 1, user)
+    justification = JustificationModel("Railway review rationale.", user)
+    requirement = SwRequirementModel("Braking supervision root", "Supervise braking.", user)
+    client_db.session.add_all([second_document, justification, requirement])
+    client_db.session.flush()
+    first_root = TraceabilityRootModel(
+        api_id=api.id, work_item_type="document", work_item_id=document.id,
+        work_item_version=None, order_index=0,
+    )
+    second_root = TraceabilityRootModel(
+        api_id=api.id, work_item_type="document", work_item_id=second_document.id,
+        work_item_version=None, order_index=1,
+    )
+    client_db.session.add_all([first_root, second_root])
+    client_db.session.flush()
+    client_db.session.add(ApiJustificationModel(
+        api, justification, "AAAA", 0, 100, user, root_id=first_root.id,
+    ))
+    client_db.session.commit()
+    result = get_root_traceability_sections(client_db, api)
+    assert result["total_coverage"] == pytest.approx(33.33)
+    assert result["sections"][str(first_root.id)][0]["covered"] == 100
+    assert result["sections"][str(second_root.id)][0]["covered"] == 0
+
+    work_item_root = TraceabilityRootModel(
+        api_id=api.id, work_item_type="sw_requirement", work_item_id=requirement.id,
+        work_item_version=1, order_index=2,
+    )
+    client_db.session.add(work_item_root)
+    client_db.session.flush()
+    client_db.session.add(ApiJustificationModel(
+        api, justification, "", 0, 100, user, root_id=work_item_root.id,
+    ))
+    client_db.session.commit()
+    result = get_root_traceability_sections(client_db, api)
+    assert result["total_coverage"] == pytest.approx(38.46)
+    assert result["sections"][str(work_item_root.id)][0]["covered"] == 100
+    assert result["sections"][str(second_root.id)][0]["covered"] == 0
+
+
+def test_pinned_root_resolves_historical_content_after_work_item_edit(
+    client, client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    original_title = document.title
+    document.title = "Revised railway source"
+    client_db.session.commit()
+    payload = {
+        **_auth(user_authentication), "api-id": api.id,
+        "work-item-type": "document", "work-item-id": document.id,
+    }
+    pinned = client.post("/mapping/roots", json={**payload, "work-item-version": "1"})
+    latest = client.post("/mapping/roots", json=payload)
+    assert pinned.status_code == latest.status_code == HTTPStatus.CREATED
+    assert pinned.json["work_item"]["title"] == original_title
+    assert latest.json["work_item"]["title"] == "Revised railway source"
+
+
+def test_read_permission_does_not_allow_root_mutation(
+    client, client_db, user_authentication, reader_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    reader = _auth(reader_authentication)
+    payload = {
+        **reader, "api-id": api.id, "work-item-type": "document", "work-item-id": document.id,
+    }
+    assert client.get("/mapping/roots", query_string={
+        **reader, "api-id": api.id,
+    }).status_code == HTTPStatus.OK
+    assert client.post("/mapping/roots", json=payload).status_code == HTTPStatus.UNAUTHORIZED
+    assert client_db.session.query(TraceabilityRootModel).filter_by(api_id=api.id).count() == 0

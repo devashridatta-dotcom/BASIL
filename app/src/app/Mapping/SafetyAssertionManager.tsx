@@ -216,6 +216,8 @@ export const SafetyAssertionManager: React.FunctionComponent<{
               {(history[item.id] || []).map((revision: any) => (
                 <p key={revision.version} className='pf-v5-u-font-size-sm'>
                   Revision {revision.version} · {revision.classification} · {revision.created_by} · {revision.created_at}
+                  <br />
+                  {revision.rationale}
                 </p>
               ))}
             </FlexItem>

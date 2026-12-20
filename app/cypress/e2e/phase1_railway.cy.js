@@ -63,7 +63,7 @@ describe('Phase 1 railway roots and versioned safety assertions', () => {
         cy.contains('v2').should('be.visible')
         cy.contains('p', 'Used by document #' + documentId).should('contain.text', 'assertion v1')
         cy.contains('button', 'History').click()
-        cy.contains('Revision 1').should('be.visible')
+        cy.contains('Revision 1').should('contain.text', 'Emergency braking intervention prevents movement-authority overrun.')
         cy.contains('Revision 2').should('be.visible')
         cy.contains('button', 'Remove association').click()
         cy.contains('0 linked work-item revision(s)').should('be.visible')
