@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from db.models.db_base import Base
 from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -56,8 +58,13 @@ class TraceabilityRootModel(Base):
         ).first()
         if revision is None:
             return None
-        return {column.name: getattr(revision, column.name)
-                for column in history_model.__table__.columns}
+        result = {}
+        for column in history_model.__table__.columns:
+            value = getattr(revision, column.name)
+            if isinstance(value, datetime):
+                value = value.strftime(Base.dt_format_str)
+            result[column.name] = value
+        return result
 
     def as_dict(self, db_session):
         item = self.resolve_work_item(db_session)
