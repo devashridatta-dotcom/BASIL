@@ -34,6 +34,7 @@ jobs:
           npm ci
           npx prettier --write src/app > /tmp/phase1-format.txt
       - name: Report conversion diff for review
+        if: always()
         run: |
           echo PHASE1_CONVERSION_PATCH_BEGIN
           git -c color.ui=false diff -- api db app

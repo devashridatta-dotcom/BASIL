@@ -30,7 +30,7 @@ for path in Path("api/test").glob("*.py"):
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "ApiModel":
             if path.name in NATIVE:
-                if len(node.args) >= 5:
+                if len(node.args) == 11:
                     edits.append((start(node.args[3]), start(node.args[4]), ""))
             else:
                 edits.append((start(node.func), end(node.func), "make_component_fixture"))
@@ -67,7 +67,7 @@ for top in ("api", "db", "app/src", "app/cypress"):
     for path in Path(top).rglob("*"):
         if not path.is_file() or path.suffix not in (".py", ".tsx", ".ts", ".js", ".json"):
             continue
-        if MIGRATIONS in path.parents:
+        if MIGRATIONS in path.parents or path.name == "test_phase1_migrations.py":
             continue
         source = path.read_text()
         updated = source.replace("_mapping_api", "_mapping_root")

@@ -701,7 +701,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
                 'test-case': setTcModalInfo, document: setDocModalInfo }[type]
               open?.(true, false, 'add', api, snippet.section, snippet.offset, Constants._A, [], -1, '')
             }
-          }
+          }}
         />
         <Card>
           <CardBody>
