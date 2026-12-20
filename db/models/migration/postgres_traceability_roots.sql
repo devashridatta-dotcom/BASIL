@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS traceability_snippets (
     api_id INTEGER NOT NULL REFERENCES apis(id) ON DELETE CASCADE,
     root_id INTEGER NOT NULL REFERENCES traceability_roots(id) ON DELETE CASCADE,
     section VARCHAR NOT NULL DEFAULT '',
-    offset INTEGER NOT NULL DEFAULT 0,
+    "offset" INTEGER NOT NULL DEFAULT 0,
     created_by_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     edited_by_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS traceability_snippets_history (
     api_id INTEGER NOT NULL,
     root_id INTEGER NOT NULL REFERENCES traceability_roots(id) ON DELETE CASCADE,
     section VARCHAR NOT NULL DEFAULT '',
-    offset INTEGER NOT NULL DEFAULT 0,
+    "offset" INTEGER NOT NULL DEFAULT 0,
     created_by_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     edited_by_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     version INTEGER NOT NULL,
@@ -120,7 +120,7 @@ END $;
 -- The document text remains externally hosted; this preserves the existing URL
 -- semantics and does not claim to snapshot the external content.
 INSERT INTO documents (
-    title, description, document_type, spdx_relation, url, section, offset, valid,
+    title, description, document_type, spdx_relation, url, section, "offset", valid,
     created_by_id, edited_by_id, status, created_at, updated_at
 )
 SELECT
@@ -145,11 +145,11 @@ WHERE COALESCE(a.raw_specification_url, '') <> ''
 
 -- Seed document history because SQL migrations do not invoke SQLAlchemy listeners.
 INSERT INTO documents_history (
-    id, title, description, document_type, spdx_relation, url, section, offset, valid,
+    id, title, description, document_type, spdx_relation, url, section, "offset", valid,
     created_by_id, edited_by_id, status, version, created_at
 )
 SELECT d.id, d.title, d.description, d.document_type, d.spdx_relation, d.url,
-       d.section, d.offset, d.valid, d.created_by_id, d.edited_by_id, d.status, 1, d.created_at
+       d.section, d."offset", d.valid, d.created_by_id, d.edited_by_id, d.status, 1, d.created_at
 FROM documents d
 WHERE d.title LIKE 'BASIL legacy root for API %'
   AND NOT EXISTS (
