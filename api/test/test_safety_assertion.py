@@ -45,6 +45,14 @@ def test_create_and_version_safety_assertion(client, client_db, user_authenticat
     assert [row.version for row in history] == [1, 2]
     assert history[0].rationale != history[1].rationale
 
+    response = client.get(
+        f"{_URL}/{assertion_id}/history",
+        query_string=_auth(user_authentication),
+    )
+    assert response.status_code == HTTPStatus.OK
+    assert [row["version"] for row in response.json] == [2, 1]
+    assert response.json[0]["rationale"] == revised["rationale"]
+
 
 def test_associate_assertion_with_work_item_and_query_usage(
     client, client_db, user_authentication
