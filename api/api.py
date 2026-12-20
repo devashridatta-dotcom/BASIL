@@ -12617,7 +12617,7 @@ class WorkItemHistory(Resource):
             stamp = getattr(row, "updated_at", getattr(row, "created_at", None))
             result.append({
                 "version": row.version,
-                "updated_at": stamp.strftime(Base.dt_format_str) if stamp else None,
+                "updated_at": stamp.strftime("%Y-%m-%d %H:%M") if stamp else None,
                 "edited_by": editor.username if editor else "",
             })
         api_response.set_data(result)
