@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, event, insert, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, delete, event, insert, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db.models.db_base import Base
@@ -69,6 +69,12 @@ def _safety_assertion_after_update(mapper, connection, target):
             assertion_id=target.id, classification=target.classification,
             rationale=target.rationale, version=latest[0] + 1,
             created_by_id=target.edited_by_id, created_at=datetime.now()))
+
+
+@event.listens_for(SafetyAssertionModel, "before_delete")
+def _safety_assertion_before_delete(mapper, connection, target):
+    connection.execute(delete(SafetyAssertionHistoryModel).where(
+        SafetyAssertionHistoryModel.assertion_id == target.id))
 
 
 class SafetyAssertionHistoryModel(Base):
