@@ -3377,6 +3377,7 @@ class Api(Resource):
 
         if request_data["action"] == "fork":
             dbi.session.commit()  # to read the id
+            root_ids = copy_traceability_roots(dbi, source_api[0], new_api, user)
 
             # Clone ApiJustification
             api_justifications = (
@@ -3746,6 +3747,32 @@ class ApiHistory(Resource):
         return api_response.return_ok()
 
 
+def copy_traceability_roots(dbi, source_api, new_api, user):
+    """Copy root structure without carrying decisions to a new component revision."""
+    root_ids = {}
+    for source_root in dbi.session.query(TraceabilityRootModel).filter(
+        TraceabilityRootModel.api_id == source_api.id
+    ).order_by(TraceabilityRootModel.order_index, TraceabilityRootModel.id).all():
+        copied_root = TraceabilityRootModel(
+            api_id=new_api.id, work_item_type=source_root.work_item_type,
+            work_item_id=source_root.work_item_id,
+            work_item_version=source_root.work_item_version,
+            order_index=source_root.order_index,
+        )
+        dbi.session.add(copied_root)
+        dbi.session.flush()
+        root_ids[source_root.id] = copied_root.id
+        for snippet in dbi.session.query(TraceabilitySnippetModel).filter(
+            TraceabilitySnippetModel.root_id == source_root.id
+        ).all():
+            dbi.session.add(TraceabilitySnippetModel(
+                new_api.id, copied_root.id, snippet.section, snippet.offset, user,
+            ))
+    dbi.session.commit()
+
+    return root_ids
+
+
 class ApiNewVersion(Resource):
     route = "/apis/new-version"
 
@@ -3816,61 +3843,42 @@ class ApiNewVersion(Resource):
         dbi.session.add(new_api)
         dbi.session.commit()
 
-        root_ids = {}
-        for source_root in dbi.session.query(TraceabilityRootModel).filter(
-            TraceabilityRootModel.api_id == api.id
-        ).order_by(TraceabilityRootModel.order_index, TraceabilityRootModel.id).all():
-            copied_root = TraceabilityRootModel(
-                api_id=new_api.id, work_item_type=source_root.work_item_type,
-                work_item_id=source_root.work_item_id,
-                work_item_version=source_root.work_item_version,
-                order_index=source_root.order_index,
-            )
-            dbi.session.add(copied_root)
-            dbi.session.flush()
-            root_ids[source_root.id] = copied_root.id
-            for snippet in dbi.session.query(TraceabilitySnippetModel).filter(
-                TraceabilitySnippetModel.root_id == source_root.id
-            ).all():
-                dbi.session.add(TraceabilitySnippetModel(
-                    new_api.id, copied_root.id, snippet.section, snippet.offset, user,
-                ))
-        dbi.session.commit()
+        root_ids = copy_traceability_roots(dbi, api, new_api, user)
 
         # Clone ApiSwRequirements
         api_sw_requirements = dbi.session.query(ApiSwRequirementModel).filter(
             ApiSwRequirementModel.api_id == api.id
         ).all()
         for api_sw_requirement in api_sw_requirements:
-            api_sw_requirement.fork(new_api, dbi.session)
+            api_sw_requirement.fork(new_api, dbi.session, root_id=root_ids.get(api_sw_requirement.root_id))
 
         # Clone ApiTestSpecifications
         api_test_specifications = dbi.session.query(ApiTestSpecificationModel).filter(
             ApiTestSpecificationModel.api_id == api.id
         ).all()
         for api_test_specification in api_test_specifications:
-            api_test_specification.fork(new_api, dbi.session)
+            api_test_specification.fork(new_api, dbi.session, root_id=root_ids.get(api_test_specification.root_id))
 
         # Clone ApiTestCases
         api_test_cases = dbi.session.query(ApiTestCaseModel).filter(
             ApiTestCaseModel.api_id == api.id
         ).all()
         for api_test_case in api_test_cases:
-            api_test_case.fork(new_api, dbi.session)
+            api_test_case.fork(new_api, dbi.session, root_id=root_ids.get(api_test_case.root_id))
 
         # Clone ApiDocuments
         api_documents = dbi.session.query(ApiDocumentModel).filter(
             ApiDocumentModel.api_id == api.id
         ).all()
         for api_document in api_documents:
-            api_document.fork(new_api, dbi.session)
+            api_document.fork(new_api, dbi.session, root_id=root_ids.get(api_document.root_id))
 
         # Clone ApiJustifications
         api_justifications = dbi.session.query(ApiJustificationModel).filter(
             ApiJustificationModel.api_id == api.id
         ).all()
         for api_justification in api_justifications:
-            api_justification.fork(new_api, dbi.session)
+            api_justification.fork(new_api, dbi.session, root_id=root_ids.get(api_justification.root_id))
 
         api_response.set_data(new_api.as_dict())
         return api_response.return_created()

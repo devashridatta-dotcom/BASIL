@@ -120,6 +120,7 @@ def test_phase1_sql_creates_new_tables_and_columns_on_a_legacy_schema(client_db)
             ), {"schema": schema}).scalar_one()
             assert root_column == "root_id"
         finally:
+            connection.connection.rollback()
             connection.rollback()
             connection.exec_driver_sql("SET search_path TO public")
             connection.exec_driver_sql(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')

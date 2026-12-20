@@ -1,6 +1,8 @@
 from http import HTTPStatus
 from pathlib import Path
 
+import pytest
+
 from db.models.api import ApiModel
 from db.models.document import DocumentModel
 from db.models.traceability_root import TraceabilityRootModel
@@ -324,8 +326,9 @@ def test_component_deletion_cascades_roots_snippets_and_snippet_history(
     assert client_db.session.query(TraceabilitySnippetHistoryModel).filter_by(api_id=component_id).count() == 0
 
 
+@pytest.mark.parametrize("operation", ["new-version", "fork"])
 def test_new_component_version_copies_roots_snippets_and_mapping_root_ids(
-    client, client_db, user_authentication, tmp_path
+    client, client_db, user_authentication, tmp_path, operation
 ):
     api, document = _api_and_document(client_db, user_authentication, tmp_path)
     auth = _auth(user_authentication)
@@ -345,9 +348,18 @@ def test_new_component_version_copies_roots_snippets_and_mapping_root_ids(
     ))
     client_db.session.commit()
     original_api_id, original_root_id = api.id, root.id
-    response = client.post("/apis/new-version", json={
-        **auth, "api-id": api.id, "new-version": "fork-" + str(api.id),
-    })
+    if operation == "new-version":
+        response = client.post("/apis/new-version", json={
+            **auth, "api-id": api.id, "new-version": "fork-" + str(api.id),
+        })
+    else:
+        response = client.post("/apis", json={
+            **auth, "api-id": api.id, "action": "fork", "api": api.api,
+            "library": api.library, "library-version": "fork-" + str(api.id),
+            "category": api.category, "raw-specification-url": document.url,
+            "implementation-file": "", "implementation-file-from-row": 0,
+            "implementation-file-to-row": 0, "tags": "",
+        })
     assert response.status_code == HTTPStatus.CREATED
     copied_api_id = response.json["id"]
     assert copied_api_id != original_api_id
