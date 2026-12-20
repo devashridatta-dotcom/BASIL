@@ -94,7 +94,11 @@ SELECT
 FROM apis a
 WHERE COALESCE(a.raw_specification_url, '') <> ''
   AND NOT EXISTS (
-      SELECT 1 FROM traceability_roots r WHERE r.api_id = a.id
+      SELECT 1 FROM traceability_roots r
+      JOIN documents existing_document ON existing_document.id = r.work_item_id
+      WHERE r.api_id = a.id AND r.work_item_type = 'document'
+        AND existing_document.title = 'BASIL legacy root for API ' || a.id
+        AND existing_document.url = a.raw_specification_url
   )
   AND NOT EXISTS (
       SELECT 1 FROM documents d
@@ -123,58 +127,112 @@ JOIN documents d
  AND d.url = a.raw_specification_url
 WHERE COALESCE(a.raw_specification_url, '') <> ''
   AND NOT EXISTS (
-      SELECT 1 FROM traceability_roots r WHERE r.api_id = a.id
+      SELECT 1 FROM traceability_roots r
+      JOIN documents existing_document ON existing_document.id = r.work_item_id
+      WHERE r.api_id = a.id AND r.work_item_type = 'document'
+        AND existing_document.title = 'BASIL legacy root for API ' || a.id
+        AND existing_document.url = a.raw_specification_url
   );
 
 UPDATE sw_requirement_mapping_api m
 SET root_id = r.id
 FROM traceability_roots r
-WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+JOIN apis a ON a.id = r.api_id
+JOIN documents d ON d.id = r.work_item_id
+WHERE m.api_id = r.api_id AND m.root_id IS NULL
+  AND r.work_item_type = 'document'
+  AND d.title = 'BASIL legacy root for API ' || a.id
+  AND d.url = a.raw_specification_url;
 
 UPDATE test_specification_mapping_api m
 SET root_id = r.id
 FROM traceability_roots r
-WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+JOIN apis a ON a.id = r.api_id
+JOIN documents d ON d.id = r.work_item_id
+WHERE m.api_id = r.api_id AND m.root_id IS NULL
+  AND r.work_item_type = 'document'
+  AND d.title = 'BASIL legacy root for API ' || a.id
+  AND d.url = a.raw_specification_url;
 
 UPDATE test_case_mapping_api m
 SET root_id = r.id
 FROM traceability_roots r
-WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+JOIN apis a ON a.id = r.api_id
+JOIN documents d ON d.id = r.work_item_id
+WHERE m.api_id = r.api_id AND m.root_id IS NULL
+  AND r.work_item_type = 'document'
+  AND d.title = 'BASIL legacy root for API ' || a.id
+  AND d.url = a.raw_specification_url;
 
 UPDATE justification_mapping_api m
 SET root_id = r.id
 FROM traceability_roots r
-WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+JOIN apis a ON a.id = r.api_id
+JOIN documents d ON d.id = r.work_item_id
+WHERE m.api_id = r.api_id AND m.root_id IS NULL
+  AND r.work_item_type = 'document'
+  AND d.title = 'BASIL legacy root for API ' || a.id
+  AND d.url = a.raw_specification_url;
 
 UPDATE document_mapping_api m
 SET root_id = r.id
 FROM traceability_roots r
-WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+JOIN apis a ON a.id = r.api_id
+JOIN documents d ON d.id = r.work_item_id
+WHERE m.api_id = r.api_id AND m.root_id IS NULL
+  AND r.work_item_type = 'document'
+  AND d.title = 'BASIL legacy root for API ' || a.id
+  AND d.url = a.raw_specification_url;
 
 UPDATE sw_requirement_mapping_api_history m
 SET root_id = r.id
 FROM traceability_roots r
-WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+JOIN apis a ON a.id = r.api_id
+JOIN documents d ON d.id = r.work_item_id
+WHERE m.api_id = r.api_id AND m.root_id IS NULL
+  AND r.work_item_type = 'document'
+  AND d.title = 'BASIL legacy root for API ' || a.id
+  AND d.url = a.raw_specification_url;
 
 UPDATE test_specification_mapping_api_history m
 SET root_id = r.id
 FROM traceability_roots r
-WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+JOIN apis a ON a.id = r.api_id
+JOIN documents d ON d.id = r.work_item_id
+WHERE m.api_id = r.api_id AND m.root_id IS NULL
+  AND r.work_item_type = 'document'
+  AND d.title = 'BASIL legacy root for API ' || a.id
+  AND d.url = a.raw_specification_url;
 
 UPDATE test_case_mapping_api_history m
 SET root_id = r.id
 FROM traceability_roots r
-WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+JOIN apis a ON a.id = r.api_id
+JOIN documents d ON d.id = r.work_item_id
+WHERE m.api_id = r.api_id AND m.root_id IS NULL
+  AND r.work_item_type = 'document'
+  AND d.title = 'BASIL legacy root for API ' || a.id
+  AND d.url = a.raw_specification_url;
 
 UPDATE justification_mapping_api_history m
 SET root_id = r.id
 FROM traceability_roots r
-WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+JOIN apis a ON a.id = r.api_id
+JOIN documents d ON d.id = r.work_item_id
+WHERE m.api_id = r.api_id AND m.root_id IS NULL
+  AND r.work_item_type = 'document'
+  AND d.title = 'BASIL legacy root for API ' || a.id
+  AND d.url = a.raw_specification_url;
 
 UPDATE document_mapping_api_history m
 SET root_id = r.id
 FROM traceability_roots r
-WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+JOIN apis a ON a.id = r.api_id
+JOIN documents d ON d.id = r.work_item_id
+WHERE m.api_id = r.api_id AND m.root_id IS NULL
+  AND r.work_item_type = 'document'
+  AND d.title = 'BASIL legacy root for API ' || a.id
+  AND d.url = a.raw_specification_url;
 
 CREATE INDEX IF NOT EXISTS ix_sw_requirement_mapping_api_root_id
     ON sw_requirement_mapping_api(root_id);

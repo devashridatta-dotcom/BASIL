@@ -93,12 +93,8 @@ const Mapping: React.FunctionComponent = () => {
           loadLegacyMapping()
           return
         }
-        const sections = selectedRootId
-          ? data.sections?.[selectedRootId] || []
-          : Object.values(data.sections || {}).flat()
-        const unmapped = selectedRootId
-          ? data.unmapped?.[selectedRootId] || []
-          : Object.values(data.unmapped || {}).flat()
+        const sections = selectedRootId ? data.sections?.[selectedRootId] || [] : Object.values(data.sections || {}).flat()
+        const unmapped = selectedRootId ? data.unmapped?.[selectedRootId] || [] : Object.values(data.unmapped || {}).flat()
         setDynamicViewData(null)
         setMappingData(sections)
         setUnmappingData(unmapped)
