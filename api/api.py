@@ -12495,9 +12495,9 @@ class SafetyAssertions(Resource):
     @check_api_user_write_permission
     def delete(self, api_response: ApiResponse = None, user: UserModel = None,
                dbi: db_orm.DbInterface = None):
-        args = get_query_string_args(request.args)
+        data = request.get_json(force=True) or {}
         item = dbi.session.query(SafetyAssertionModel).filter(
-            SafetyAssertionModel.id == args.get("id")).first()
+            SafetyAssertionModel.id == data.get("id")).first()
         if item is None:
             return api_response.return_not_found()
         if item.is_used(dbi.session):
