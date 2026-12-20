@@ -12660,13 +12660,16 @@ class TraceabilityRoots(Resource):
         ).first()
         if root is None:
             return api_response.return_not_found()
-        # Mapping rows acquire root_id in the schema migration. Until then, do not
-        # silently delete a root that has snippet definitions.
-        if dbi.session.query(TraceabilitySnippetModel).filter(
-            TraceabilitySnippetModel.root_id == root.id
-        ).first() is not None:
-            api_response.set_message("Delete the root's snippets before deleting the root")
-            return api_response.return_conflict()
+        mapping_models = (
+            ApiSwRequirementModel, ApiTestSpecificationModel, ApiTestCaseModel,
+            ApiJustificationModel, ApiDocumentModel,
+        )
+        for mapping_model in mapping_models:
+            if dbi.session.query(mapping_model.id).filter(
+                mapping_model.root_id == root.id
+            ).first() is not None:
+                api_response.set_message("A traceability root referenced by mappings cannot be deleted")
+                return api_response.return_conflict()
         dbi.session.delete(root)
         dbi.session.commit()
         return api_response.return_ok()
