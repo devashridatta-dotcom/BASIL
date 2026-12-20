@@ -13,6 +13,7 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
     let specification
     let requirementId
     let requirementRootId
+    let delayedRootsReady = false
     cy.viewport(1440, 900)
     cy.login_admin()
     cy.get('#btn-add-sw-component').click()
@@ -98,19 +99,37 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
       expect(response.body.work_item_version).to.eq(1)
       requirementRootId = response.body.id
       cy.on('window:confirm', () => true)
-      cy.intercept('DELETE', '**/mapping/roots').as('removeNativeRoot')
-      cy.intercept('GET', '**/mapping/roots?*').as('rootsAfterRemoval')
-      cy.contains('strong', '#' + requirementRootId + ' ·').closest('.pf-v5-u-py-md')
-        .contains('button', 'Remove').click()
+      cy.intercept({ method: 'GET', url: '**/mapping/roots?*', times: 1 }, (request) => {
+        request.continue((response) => {
+          expect(response.body.map((root) => root.id)).to.include(requirementRootId)
+          delayedRootsReady = true
+          response.setDelay(4000)
+        })
+      }).as('olderRootsSnapshot')
+      cy.intercept('PUT', '**/mapping/roots').as('pinBeforeRemoval')
+      cy.contains('strong', '#' + roots[0] + ' ·').closest('.pf-v5-u-py-md')
+        .contains('button', 'Save revision').click()
     })
+    cy.wait('@pinBeforeRemoval').its('response.statusCode').should('eq', 200)
+    cy.wrap(null).should(() => expect(delayedRootsReady).to.eq(true))
+    cy.intercept('DELETE', '**/mapping/roots').as('removeNativeRoot')
+    cy.then(() => cy.contains('strong', '#' + requirementRootId + ' ·').closest('.pf-v5-u-py-md')
+      .contains('button', 'Remove').click())
     cy.wait('@removeNativeRoot').then(({ request, response }) => {
       expect(request.body['root-id']).to.eq(requirementRootId)
       expect(response.statusCode, JSON.stringify(response.body)).to.eq(200)
     })
-    cy.wait('@rootsAfterRemoval').then(({ response }) => {
-      expect(response.statusCode).to.eq(200)
+    cy.window().then((window) => cy.request({
+      method: 'GET', url: constants.api_base_url + '/mapping/roots',
+      qs: {
+        'api-id': componentId, 'user-id': window.localStorage.getItem('uId'),
+        token: window.localStorage.getItem('uToken')
+      }
+    })).then((response) => {
+      expect(response.status).to.eq(200)
       expect(response.body.map((root) => root.id)).not.to.include(requirementRootId)
     })
+    cy.wait('@olderRootsSnapshot')
     cy.then(() => cy.contains('strong', '#' + requirementRootId + ' ·').should('not.exist'))
     cy.get('[aria-label="Close"]').last().click()
     cy.get('#select-active-traceability-root').select('')
