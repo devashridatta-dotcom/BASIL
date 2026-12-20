@@ -23,6 +23,7 @@ export interface MappingTestSpecificationModalProps {
   parentRelatedToType
   setModalOffset
   setModalSection
+  rootId?: string
 }
 
 export const MappingTestSpecificationModal: React.FunctionComponent<MappingTestSpecificationModalProps> = ({
@@ -43,6 +44,7 @@ export const MappingTestSpecificationModal: React.FunctionComponent<MappingTestS
   parentRelatedToType,
   setModalOffset,
   setModalSection
+  rootId,
 }: MappingTestSpecificationModalProps) => {
   const [isModalOpen, setIsModalOpen] = React.useState(false)
   const [testSpecifications, setTestSpecifications] = React.useState([])
@@ -155,6 +157,7 @@ export const MappingTestSpecificationModal: React.FunctionComponent<MappingTestS
                 modalSection={modalSection}
                 setModalOffset={setModalOffset}
                 setModalSection={setModalSection}
+              rootId={rootId}
               />
             </TabContentBody>
           </TabContent>
