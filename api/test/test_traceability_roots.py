@@ -296,3 +296,29 @@ def test_duplicate_root_revision_update_returns_conflict(
     })
     assert roots.status_code == HTTPStatus.OK
     assert {row["version_mode"] for row in roots.json} == {"latest", "pinned"}
+
+
+def test_component_deletion_cascades_roots_snippets_and_snippet_history(
+    client, client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    auth = _auth(user_authentication)
+    root = client.post("/mapping/roots", json={
+        **auth, "api-id": api.id, "work-item-type": "document", "work-item-id": document.id,
+    })
+    assert root.status_code == HTTPStatus.CREATED
+    snippet = client.post("/mapping/roots/snippets", json={
+        **auth, "api-id": api.id, "root-id": root.json["id"],
+        "section": "Railway safety requirement section.", "offset": 0,
+    })
+    assert snippet.status_code == HTTPStatus.CREATED
+    component_id = api.id
+    response = client.delete("/apis", json={
+        **auth, "api-id": component_id, "api": api.api,
+        "library": api.library, "library-version": api.library_version,
+    })
+    assert response.status_code == HTTPStatus.OK
+    client_db.session.expire_all()
+    assert client_db.session.query(TraceabilityRootModel).filter_by(api_id=component_id).count() == 0
+    assert client_db.session.query(TraceabilitySnippetModel).filter_by(api_id=component_id).count() == 0
+    assert client_db.session.query(TraceabilitySnippetHistoryModel).filter_by(api_id=component_id).count() == 0

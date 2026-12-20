@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Versioned safety assertions and immutable work-item associations.
 CREATE TABLE IF NOT EXISTS safety_assertions (
  id SERIAL PRIMARY KEY, classification VARCHAR(64) NOT NULL, rationale TEXT NOT NULL,
@@ -26,3 +28,5 @@ CREATE TABLE IF NOT EXISTS safety_assertion_work_item (
 );
 CREATE INDEX IF NOT EXISTS ix_safety_assertion_work_item_assertion ON safety_assertion_work_item(safety_assertion_id);
 CREATE INDEX IF NOT EXISTS ix_safety_assertion_work_item_target ON safety_assertion_work_item(work_item_type, work_item_id);
+
+COMMIT;

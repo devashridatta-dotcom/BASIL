@@ -221,7 +221,8 @@ class ApiTestSpecificationHistoryModel(Base):
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     id: Mapped[int] = mapped_column(Integer())
     api_id: Mapped[int] = mapped_column(Integer())
-    root_id: Mapped[Optional[int]] = mapped_column(Integer(), nullable=True)
+    root_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=True)
     test_specification_id: Mapped[int] = mapped_column(Integer())
     section: Mapped[str] = mapped_column(String())
     offset: Mapped[str] = mapped_column(String())

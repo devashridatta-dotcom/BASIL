@@ -91,7 +91,8 @@ class TraceabilitySnippetHistoryModel(Base):
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     id: Mapped[int] = mapped_column(Integer(), nullable=False, index=True)
     api_id: Mapped[int] = mapped_column(Integer(), nullable=False)
-    root_id: Mapped[int] = mapped_column(Integer(), nullable=False)
+    root_id: Mapped[int] = mapped_column(
+        ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=False)
     section: Mapped[str] = mapped_column(String(), nullable=False)
     offset: Mapped[int] = mapped_column(Integer(), nullable=False)
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)

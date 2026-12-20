@@ -106,11 +106,13 @@ def test_phase1_sql_creates_new_tables_and_columns_on_a_legacy_schema(client_db)
                 "safety_assertions", "safety_assertions_history", "safety_assertion_work_item",
             }.issubset(tables)
             constraints = connection.execute(text(
-                "SELECT COUNT(*) FROM information_schema.table_constraints "
-                "WHERE table_schema = :schema AND table_name = 'sw_requirement_mapping_api' "
-                "AND constraint_type = 'FOREIGN KEY'"
-            ), {"schema": schema}).scalar_one()
-            assert constraints >= 1
+                "SELECT COUNT(*) FROM pg_constraint WHERE conrelid = to_regclass(:mapping) "
+                "AND confrelid = to_regclass(:root) AND contype = 'f'"
+            ), {
+                "mapping": schema + ".sw_requirement_mapping_api",
+                "root": schema + ".traceability_roots",
+            }).scalar_one()
+            assert constraints == 1
             root_column = connection.execute(text(
                 "SELECT column_name FROM information_schema.columns WHERE table_schema = :schema "
                 "AND table_name = 'sw_requirement_mapping_api' AND column_name = 'root_id'"

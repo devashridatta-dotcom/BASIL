@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS traceability_snippets_history (
     row_id SERIAL PRIMARY KEY,
     id INTEGER NOT NULL,
     api_id INTEGER NOT NULL,
-    root_id INTEGER NOT NULL,
+    root_id INTEGER NOT NULL REFERENCES traceability_roots(id) ON DELETE CASCADE,
     section VARCHAR NOT NULL DEFAULT '',
     offset INTEGER NOT NULL DEFAULT 0,
     created_by_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
@@ -53,31 +53,68 @@ ALTER TABLE sw_requirement_mapping_api
     ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
     REFERENCES traceability_roots(id) ON DELETE CASCADE;
 ALTER TABLE sw_requirement_mapping_api_history
-    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
+    REFERENCES traceability_roots(id) ON DELETE CASCADE;
 
 ALTER TABLE test_specification_mapping_api
     ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
     REFERENCES traceability_roots(id) ON DELETE CASCADE;
 ALTER TABLE test_specification_mapping_api_history
-    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
+    REFERENCES traceability_roots(id) ON DELETE CASCADE;
 
 ALTER TABLE test_case_mapping_api
     ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
     REFERENCES traceability_roots(id) ON DELETE CASCADE;
 ALTER TABLE test_case_mapping_api_history
-    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
+    REFERENCES traceability_roots(id) ON DELETE CASCADE;
 
 ALTER TABLE justification_mapping_api
     ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
     REFERENCES traceability_roots(id) ON DELETE CASCADE;
 ALTER TABLE justification_mapping_api_history
-    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
+    REFERENCES traceability_roots(id) ON DELETE CASCADE;
 
 ALTER TABLE document_mapping_api
     ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
     REFERENCES traceability_roots(id) ON DELETE CASCADE;
 ALTER TABLE document_mapping_api_history
-    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
+    ADD COLUMN IF NOT EXISTS root_id INTEGER NULL
+    REFERENCES traceability_roots(id) ON DELETE CASCADE;
+
+-- Existing installations may already have root_id without its FK. Repair that
+-- case as well as fresh installations; ADD COLUMN IF NOT EXISTS alone is not enough.
+DO $
+DECLARE
+    mapping_table TEXT;
+    root_column SMALLINT;
+BEGIN
+    FOREACH mapping_table IN ARRAY ARRAY[
+        'sw_requirement_mapping_api', 'sw_requirement_mapping_api_history',
+        'test_specification_mapping_api', 'test_specification_mapping_api_history',
+        'test_case_mapping_api', 'test_case_mapping_api_history',
+        'justification_mapping_api', 'justification_mapping_api_history',
+        'document_mapping_api', 'document_mapping_api_history',
+        'traceability_snippets_history'
+    ] LOOP
+        SELECT attnum INTO root_column FROM pg_attribute
+        WHERE attrelid = to_regclass(mapping_table) AND attname = 'root_id';
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint
+            WHERE conrelid = to_regclass(mapping_table)
+              AND confrelid = 'traceability_roots'::regclass
+              AND contype = 'f' AND conkey = ARRAY[root_column]
+        ) THEN
+            EXECUTE format(
+                'ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY (root_id) '
+                'REFERENCES traceability_roots(id) ON DELETE CASCADE',
+                mapping_table, mapping_table || '_root_id_fkey'
+            );
+        END IF;
+    END LOOP;
+END $;
 
 -- Backfill one document root for each legacy API reference document.
 -- The document text remains externally hosted; this preserves the existing URL
