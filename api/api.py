@@ -25,6 +25,7 @@ from db.models.sw_requirement import SwRequirementHistoryModel, SwRequirementMod
 from db.models.ssh_key import SshKeyModel
 from db.models.notification import NotificationModel
 from db.models.justification import JustificationHistoryModel, JustificationModel
+from db.models.safety_assertion import SafetyAssertionHistoryModel, SafetyAssertionModel, SafetyAssertionWorkItemModel
 from db.models.document import DocumentHistoryModel, DocumentModel
 from db.models.document_document import DocumentDocumentModel, DocumentDocumentHistoryModel
 from db.models.comment import CommentModel
@@ -12425,6 +12426,145 @@ class CustomActions(Resource):
 
         api_response.set_data(get_custom_actions(user=user))
         return api_response.return_ok()
+
+
+class SafetyAssertions(Resource):
+    route = "/safety-assertions"
+
+    @api_response_decorator
+    def get(self, api_response: ApiResponse = None):
+        args = get_query_string_args(request.args)
+        dbi = get_db()
+        user = get_active_user_from_request(args, dbi.session)
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        assertion_id = args.get("id")
+        query = dbi.session.query(SafetyAssertionModel)
+        if assertion_id is not None:
+            query = query.filter(SafetyAssertionModel.id == assertion_id)
+        values = [item.as_dict(full_data=True, db_session=dbi.session)
+                  for item in query.order_by(SafetyAssertionModel.id).all()]
+        api_response.set_data(values[0] if assertion_id is not None and values else
+                              (None if assertion_id is not None else values))
+        if assertion_id is not None and not values:
+            return api_response.return_not_found()
+        return api_response.return_ok()
+
+    @api_response_decorator
+    @check_api_user_write_permission
+    def post(self, api_response: ApiResponse = None, user: UserModel = None,
+             dbi: db_orm.DbInterface = None):
+        data = request.get_json(force=True) or {}
+        classification = str(data.get("classification", "")).strip()
+        rationale = str(data.get("rationale", "")).strip()
+        if not classification or not rationale:
+            api_response.set_message("classification and rationale are required")
+            return api_response.return_bad_request()
+        item = SafetyAssertionModel(classification, rationale, user)
+        dbi.session.add(item)
+        dbi.session.commit()
+        api_response.set_data(item.as_dict(full_data=True, db_session=dbi.session))
+        return api_response.return_created()
+
+    @api_response_decorator
+    @check_api_user_write_permission
+    def put(self, api_response: ApiResponse = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None):
+        data = request.get_json(force=True) or {}
+        assertion_id = data.get("id")
+        item = dbi.session.query(SafetyAssertionModel).filter(
+            SafetyAssertionModel.id == assertion_id).first()
+        if item is None:
+            return api_response.return_not_found()
+        classification = str(data.get("classification", item.classification)).strip()
+        rationale = str(data.get("rationale", item.rationale)).strip()
+        if not classification or not rationale:
+            api_response.set_message("classification and rationale cannot be empty")
+            return api_response.return_bad_request()
+        if classification != item.classification or rationale != item.rationale:
+            item.classification = classification
+            item.rationale = rationale
+            item.edited_by = user
+            item.edited_by_id = user.id
+            item.updated_at = datetime.datetime.now()
+            dbi.session.commit()
+        api_response.set_data(item.as_dict(full_data=True, db_session=dbi.session))
+        return api_response.return_ok()
+
+    @api_response_decorator
+    @check_api_user_write_permission
+    def delete(self, api_response: ApiResponse = None, user: UserModel = None,
+               dbi: db_orm.DbInterface = None):
+        args = get_query_string_args(request.args)
+        item = dbi.session.query(SafetyAssertionModel).filter(
+            SafetyAssertionModel.id == args.get("id")).first()
+        if item is None:
+            return api_response.return_not_found()
+        if item.is_used(dbi.session):
+            api_response.set_message("A safety assertion linked to a work item cannot be deleted")
+            return api_response.return_conflict()
+        dbi.session.delete(item)
+        dbi.session.commit()
+        return api_response.return_ok()
+
+
+class SafetyAssertionWorkItems(Resource):
+    route = "/safety-assertions/<int:assertion_id>/work-items"
+
+    @api_response_decorator
+    def get(self, assertion_id: int, api_response: ApiResponse = None):
+        args = get_query_string_args(request.args)
+        dbi = get_db()
+        user = get_active_user_from_request(args, dbi.session)
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        assertion = dbi.session.query(SafetyAssertionModel).filter(
+            SafetyAssertionModel.id == assertion_id).first()
+        if assertion is None:
+            return api_response.return_not_found()
+        links = dbi.session.query(SafetyAssertionWorkItemModel).filter(
+            SafetyAssertionWorkItemModel.safety_assertion_id == assertion_id
+        ).order_by(SafetyAssertionWorkItemModel.created_at.desc()).all()
+        api_response.set_data([link.as_dict() for link in links])
+        return api_response.return_ok()
+
+    @api_response_decorator
+    @check_api_user_write_permission
+    def post(self, assertion_id: int, api_response: ApiResponse = None,
+             user: UserModel = None, dbi: db_orm.DbInterface = None):
+        data = request.get_json(force=True) or {}
+        assertion = dbi.session.query(SafetyAssertionModel).filter(
+            SafetyAssertionModel.id == assertion_id).first()
+        if assertion is None:
+            return api_response.return_not_found()
+        required = ("work_item_type", "work_item_id", "work_item_version")
+        if any(data.get(key) is None or str(data.get(key)).strip() == "" for key in required):
+            api_response.set_message("work_item_type, work_item_id and work_item_version are required")
+            return api_response.return_bad_request()
+        version = data.get("safety_assertion_version", assertion.current_version(dbi.session))
+        if dbi.session.query(SafetyAssertionHistoryModel).filter(
+            SafetyAssertionHistoryModel.assertion_id == assertion_id,
+            SafetyAssertionHistoryModel.version == version).first() is None:
+            api_response.set_message("The requested assertion version does not exist")
+            return api_response.return_bad_request()
+        link = SafetyAssertionWorkItemModel(
+            safety_assertion_id=assertion_id,
+            safety_assertion_version=version,
+            work_item_type=str(data["work_item_type"]).strip(),
+            work_item_id=int(data["work_item_id"]),
+            work_item_version=str(data["work_item_version"]).strip(),
+            created_by_id=user.id,
+            created_by=user,
+        )
+        dbi.session.add(link)
+        try:
+            dbi.session.commit()
+        except Exception:
+            dbi.session.rollback()
+            api_response.set_message("This assertion is already linked to that work-item revision")
+            return api_response.return_conflict()
+        api_response.set_data(link.as_dict())
+        return api_response.return_created()
 
 
 class Version(Resource):
