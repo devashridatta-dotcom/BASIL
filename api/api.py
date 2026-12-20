@@ -12667,6 +12667,10 @@ class TraceabilityRoots(Resource):
             ).first() is not None:
                 api_response.set_message("A traceability root referenced by mappings cannot be deleted")
                 return api_response.return_conflict()
+        for snippet in dbi.session.query(TraceabilitySnippetModel).filter(
+            TraceabilitySnippetModel.root_id == root.id
+        ).all():
+            dbi.session.delete(snippet)
         dbi.session.delete(root)
         dbi.session.commit()
         return api_response.return_ok()
@@ -12830,6 +12834,23 @@ class TraceabilitySnippets(Resource):
         ).first()
         if snippet is None:
             return api_response.return_not_found()
+        mapping_models = (
+            ApiSwRequirementModel, ApiTestSpecificationModel, ApiTestCaseModel,
+            ApiJustificationModel, ApiDocumentModel,
+        )
+        snippet_start = snippet.offset
+        snippet_end = snippet.offset + len(snippet.section)
+        for mapping_model in mapping_models:
+            for mapping in dbi.session.query(mapping_model).filter(
+                mapping_model.root_id == snippet.root_id
+            ).all():
+                mapping_start = mapping.offset
+                mapping_end = mapping.offset + len(mapping.section or "")
+                if mapping_start < snippet_end and mapping_end > snippet_start:
+                    api_response.set_message(
+                        "A snippet containing mapped work-item text cannot be deleted"
+                    )
+                    return api_response.return_conflict()
         dbi.session.delete(snippet)
         dbi.session.commit()
         return api_response.return_ok()
