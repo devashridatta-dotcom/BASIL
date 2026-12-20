@@ -76,8 +76,7 @@ jobs:
           install: false
           browser: chrome
           working-directory: ./app
-          spec: 'cypress/e2e/mapping_roots.cy.js'
-          env: 'FAIL_FAST_ENABLED=false'
+          spec: 'cypress/e2e/mapping_roots.cy.js,cypress/e2e/user_file_select.cy.js'
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
 
