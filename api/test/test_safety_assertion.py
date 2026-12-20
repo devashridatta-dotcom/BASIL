@@ -1,6 +1,7 @@
 from http import HTTPStatus
 
 from db.models.user import UserModel
+from db.models.sw_requirement import SwRequirementModel
 from db.models.safety_assertion import (
     SafetyAssertionHistoryModel,
     SafetyAssertionModel,
@@ -52,7 +53,9 @@ def test_associate_assertion_with_work_item_and_query_usage(
         id=user_authentication.json["id"]
     ).one()
     assertion = SafetyAssertionModel("QM", "The watchdog remains active.", user)
+    work_item = SwRequirementModel("Watchdog requirement", "The watchdog remains active.", user)
     client_db.session.add(assertion)
+    client_db.session.add(work_item)
     client_db.session.commit()
 
     response = client.post(
@@ -60,8 +63,8 @@ def test_associate_assertion_with_work_item_and_query_usage(
         json={
             **_auth(user_authentication),
             "work_item_type": "sw-requirement",
-            "work_item_id": 42,
-            "work_item_version": "3",
+            "work_item_id": work_item.id,
+            "work_item_version": "1",
             "safety_assertion_version": 1,
         },
     )
@@ -74,7 +77,7 @@ def test_associate_assertion_with_work_item_and_query_usage(
     )
     assert response.status_code == HTTPStatus.OK
     assert len(response.json) == 1
-    assert response.json[0]["work_item_id"] == 42
+    assert response.json[0]["work_item_id"] == work_item.id
 
     assert client_db.session.query(SafetyAssertionWorkItemModel).filter_by(
         safety_assertion_id=assertion.id
