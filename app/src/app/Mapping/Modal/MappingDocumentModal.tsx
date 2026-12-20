@@ -111,6 +111,7 @@ export const MappingDocumentModal: React.FunctionComponent<MappingModalProps> = 
             <TabContentBody hasPadding>
               <DocumentForm
                 api={api}
+                rootId={rootId}
                 formAction={modalAction}
                 formData={modalFormData}
                 formVerb={modalVerb}
