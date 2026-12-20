@@ -465,3 +465,51 @@ def test_read_permission_does_not_allow_root_mutation(
     }).status_code == HTTPStatus.OK
     assert client.post("/mapping/roots", json=payload).status_code == HTTPStatus.UNAUTHORIZED
     assert client_db.session.query(TraceabilityRootModel).filter_by(api_id=api.id).count() == 0
+
+
+def test_multiple_roots_keep_identical_snippet_text_and_offsets_independent(
+    client_db, user_authentication, tmp_path
+):
+    api, first_document = _api_and_document(client_db, user_authentication, tmp_path)
+    Path(first_document.url).write_text("alpha beta gamma")
+    second_source = tmp_path / "independent-root.txt"
+    second_source.write_text("alpha beta gamma")
+    user = client_db.session.query(UserModel).filter_by(
+        id=user_authentication.json["id"]
+    ).one()
+    second_document = DocumentModel("Independent source", "Independent root", "file", "",
+                                    str(second_source), "", 0, 1, user)
+    client_db.session.add(second_document)
+    client_db.session.flush()
+    roots = []
+    for index, document in enumerate((first_document, second_document)):
+        root = TraceabilityRootModel(
+            api_id=api.id, work_item_type="document", work_item_id=document.id,
+            work_item_version=None, order_index=index,
+        )
+        client_db.session.add(root)
+        client_db.session.flush()
+        roots.append(root)
+    first_snippet = TraceabilitySnippetModel(api.id, roots[0].id, "alpha", 0, user)
+    second_snippet = TraceabilitySnippetModel(api.id, roots[1].id, "beta", 6, user)
+    client_db.session.add_all([first_snippet, second_snippet])
+    client_db.session.commit()
+    result = get_root_traceability_sections(client_db, api)
+    first_ids = {
+        snippet["id"] for section in result["sections"][str(roots[0].id)]
+        for snippet in section["snippets"]
+    }
+    second_ids = {
+        snippet["id"] for section in result["sections"][str(roots[1].id)]
+        for snippet in section["snippets"]
+    }
+    assert first_ids == {first_snippet.id}
+    assert second_ids == {second_snippet.id}
+    Path(first_document.url).write_text("changed source")
+    changed = get_root_traceability_sections(client_db, api)
+    assert [item["id"] for item in changed["stale_snippets"][str(roots[0].id)]] == [first_snippet.id]
+    assert changed["stale_snippets"][str(roots[1].id)] == []
+    assert any(
+        snippet["id"] == second_snippet.id
+        for section in changed["sections"][str(roots[1].id)] for snippet in section["snippets"]
+    )
