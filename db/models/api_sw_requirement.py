@@ -261,6 +261,7 @@ def receive_after_insert(mapper, connection, target):
     insert_query = insert(ApiSwRequirementHistoryModel).values(
         id=target.id,
         api_id=target.api_id,
+            root_id=target.root_id,
         sw_requirement_id=target.sw_requirement_id,
         section=target.section,
         offset=target.offset,
