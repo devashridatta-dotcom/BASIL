@@ -1,6 +1,6 @@
 import * as React from 'react'
 import {
-  Alert, Button, Form, FormGroup, Modal, ModalVariant, TextArea, TextInput,
+  Alert, Button, Form, FormGroup, FormSelect, FormSelectOption, Modal, ModalVariant, TextArea, TextInput,
   Title, Flex, FlexItem, Label
 } from '@patternfly/react-core'
 import { useAuth } from '@app/User/AuthProvider'
@@ -21,6 +21,7 @@ export const SafetyAssertionManager: React.FunctionComponent<{
   const auth = useAuth()
   const [items, setItems] = React.useState<Assertion[]>([])
   const [usage, setUsage] = React.useState<Record<number, any[]>>({})
+  const [history, setHistory] = React.useState<Record<number, any[]>>({})
   const [classification, setClassification] = React.useState('QM')
   const [rationale, setRationale] = React.useState('')
   const [editingId, setEditingId] = React.useState<number | null>(null)
@@ -88,6 +89,16 @@ export const SafetyAssertionManager: React.FunctionComponent<{
     } catch (e) { setError(true); setMessage(String(e)) }
   }
 
+  const loadHistory = async (item: Assertion) => {
+    try {
+      const rows = await request('/safety-assertions/' + item.id + '/history')
+      setHistory(prev => ({ ...prev, [item.id]: Array.isArray(rows) ? rows : [] }))
+    } catch (e) {
+      setError(true)
+      setMessage(String(e))
+    }
+  }
+
   const link = async (item: Assertion) => {
     try {
       await request(`/safety-assertions/${item.id}/work-items`, 'POST', {
@@ -95,7 +106,7 @@ export const SafetyAssertionManager: React.FunctionComponent<{
         work_item_version: workVersion, safety_assertion_version: item.version
       })
       setMessage(`Assertion #${item.id} linked to the selected work-item revision.`)
-      setError(false); setWorkId('')
+      setError(false); setWorkId(''); await refresh()
     } catch (e) { setError(true); setMessage(String(e)) }
   }
 
@@ -134,15 +145,29 @@ export const SafetyAssertionManager: React.FunctionComponent<{
                   {' '}· assertion v{link.safety_assertion_version}
                 </p>
               ))}
+              {(history[item.id] || []).map((revision: any) => (
+                <p key={revision.version} className='pf-v5-u-font-size-sm'>
+                  Revision {revision.version} · {revision.classification} · {revision.created_by} · {revision.created_at}
+                </p>
+              ))}
             </FlexItem>
             <FlexItem><Button variant='secondary' size='sm' onClick={() => edit(item)}>Revise</Button></FlexItem>
+            <FlexItem><Button variant='link' size='sm' onClick={() => loadHistory(item)}>History</Button></FlexItem>
             <FlexItem><Button variant='danger' size='sm' isDisabled={item.used} onClick={() => remove(item.id)}>Delete</Button></FlexItem>
           </Flex>
           <Form>
             <Flex>
               <FlexItem>
                 <FormGroup label='Work item type' fieldId={`assertion-work-type-${item.id}`}>
-                  <TextInput id={`assertion-work-type-${item.id}`} value={workType} onChange={(_e, v) => setWorkType(v)} />
+                  <FormSelect id={`assertion-work-type-${item.id}`} value={workType}
+                    onChange={(_e, v) => setWorkType(v)}>
+                    <FormSelectOption value='sw-requirement' label='Software requirement' />
+                    <FormSelectOption value='test-specification' label='Test specification' />
+                    <FormSelectOption value='test-case' label='Test case' />
+                    <FormSelectOption value='justification' label='Justification' />
+                    <FormSelectOption value='document' label='Document' />
+                    <FormSelectOption value='api' label='API' />
+                  </FormSelect>
                 </FormGroup>
               </FlexItem>
               <FlexItem>
