@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 from db.models.api import ApiModel
 from db.models.db_base import Base
 from db.models.test_case import TestCaseModel, TestCaseHistoryModel
@@ -16,6 +17,7 @@ class ApiTestCaseModel(Base):
     extend_existing = True
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
+    root_id: Mapped[Optional[int]] = mapped_column(ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=True)
     api: Mapped["ApiModel"] = relationship("ApiModel", foreign_keys="ApiTestCaseModel.api_id")
     test_case_id: Mapped[int] = mapped_column(ForeignKey("test_cases.id", ondelete="CASCADE"))
     test_case: Mapped["TestCaseModel"] = relationship("TestCaseModel", foreign_keys="ApiTestCaseModel.test_case_id")
@@ -31,9 +33,10 @@ class ApiTestCaseModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
-    def __init__(self, api, test_case, section, offset, coverage, created_by):
+    def __init__(self, api, test_case, section, offset, coverage, created_by, root_id=None):
         self.api = api
         self.api_id = api.id
+        self.root_id = root_id
         self.test_case = test_case
         self.test_case_id = test_case.id
         self.section = section
@@ -69,6 +72,7 @@ class ApiTestCaseModel(Base):
     def as_dict(self, full_data=False, db_session=None):
         _dict = {'test_case': self.test_case.as_dict(full_data=full_data, db_session=db_session),
                  'relation_id': self.id,
+                 'root_id': self.root_id,
                  'section': self.section,
                  'offset': self.offset,
                  'coverage': self.coverage,
@@ -115,6 +119,7 @@ def receive_after_update(mapper, connection, target):
         insert_query = insert(ApiTestCaseHistoryModel).values(
             id=target.id,
             api_id=target.api_id,
+            root_id=target.root_id,
             test_case_id=target.test_case_id,
             section=target.section,
             offset=target.offset,
@@ -155,6 +160,7 @@ class ApiTestCaseHistoryModel(Base):
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     id: Mapped[int] = mapped_column(Integer())
     api_id: Mapped[int] = mapped_column(Integer())
+    root_id: Mapped[Optional[int]] = mapped_column(Integer(), nullable=True)
     test_case_id: Mapped[int] = mapped_column(Integer())
     section: Mapped[str] = mapped_column(String())
     offset: Mapped[int] = mapped_column(Integer())
