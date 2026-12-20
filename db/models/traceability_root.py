@@ -1,6 +1,7 @@
 from db.models.db_base import Base
 from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
+from typing import Optional
 
 
 _WORK_ITEMS = {
@@ -26,7 +27,7 @@ class TraceabilityRootModel(Base):
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"), nullable=False, index=True)
     work_item_type: Mapped[str] = mapped_column(String(30), nullable=False)
     work_item_id: Mapped[int] = mapped_column(Integer(), nullable=False)
-    work_item_version: Mapped[int | None] = mapped_column(Integer(), nullable=True)
+    work_item_version: Mapped[Optional[int]] = mapped_column(Integer(), nullable=True)
     order_index: Mapped[int] = mapped_column(Integer(), nullable=False, default=0)
 
     @staticmethod
