@@ -144,6 +144,7 @@ export const MappingTestCaseModal: React.FunctionComponent<MappingTestCaseModalP
             <TabContentBody hasPadding>
               <TestCaseForm
                 api={api}
+                rootId={rootId}
                 formAction={modalAction}
                 formData={modalFormData}
                 formVerb={modalVerb}
