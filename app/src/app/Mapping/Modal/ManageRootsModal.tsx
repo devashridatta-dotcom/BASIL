@@ -1,7 +1,7 @@
 import * as React from 'react'
 import {
-  Alert, Button, Form, FormGroup, FormSelect, FormSelectOption,
-  Flex, FlexItem, Modal, ModalVariant, TextInput, Title
+  Alert, Button, CodeBlock, CodeBlockCode, Form, FormGroup, FormSelect, FormSelectOption,
+  Flex, FlexItem, Modal, ModalVariant, TextArea, TextInput, Title
 } from '@patternfly/react-core'
 import { useAuth } from '@app/User/AuthProvider'
 import * as Constants from '@app/Constants/constants'
@@ -36,6 +36,12 @@ export const ManageRootsModal: React.FunctionComponent<{
   const [message, setMessage] = React.useState('')
   const [isError, setIsError] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
+  const [snippetRoot, setSnippetRoot] = React.useState<Root | null>(null)
+  const [snippetSpecification, setSnippetSpecification] = React.useState('')
+  const [rootSnippets, setRootSnippets] = React.useState<any[]>([])
+  const [snippetSection, setSnippetSection] = React.useState('')
+  const [snippetOffset, setSnippetOffset] = React.useState('0')
+  const [editingSnippetId, setEditingSnippetId] = React.useState<number | null>(null)
 
   const authQuery = `user-id=${encodeURIComponent(auth.userId)}&token=${encodeURIComponent(auth.token)}`
   const request = async (path: string, method = 'GET', body?: any) => {
@@ -70,6 +76,78 @@ export const ManageRootsModal: React.FunctionComponent<{
   React.useEffect(() => {
     if (isOpen) refresh()
   }, [isOpen, refresh])
+
+  const openSnippets = async (root: Root) => {
+    try {
+      const query = '?api-id=' + api.id + '&root-id=' + root.id + '&' + authQuery
+      const specification = await request('/mapping/roots/specification' + query)
+      const snippets = await request('/mapping/roots/snippets' + query)
+      setSnippetRoot(root)
+      setSnippetSpecification(specification.raw_specification || '')
+      setRootSnippets(Array.isArray(snippets) ? snippets : [])
+      setSnippetSection('')
+      setSnippetOffset('0')
+      setEditingSnippetId(null)
+      setMessage('')
+    } catch (e) {
+      setIsError(true)
+      setMessage(String(e))
+    }
+  }
+
+  const captureSnippetSelection = () => {
+    const currentSelection = getSelection()?.toString() || ''
+    const anchorParentId = (getSelection()?.anchorNode?.parentNode as any)?.id || ''
+    if (currentSelection && anchorParentId === 'traceability-root-snippet-specification') {
+      const offset = Constants.getSelectionOffset()
+      if (offset >= 0) {
+        setSnippetSection(currentSelection)
+        setSnippetOffset(String(offset))
+      }
+    }
+  }
+
+  const saveSnippet = async () => {
+    if (!snippetRoot) return
+    const body: any = {
+      'api-id': api.id,
+      'root-id': snippetRoot.id,
+      section: snippetSection,
+      offset: Number(snippetOffset)
+    }
+    if (editingSnippetId !== null) body['snippet-id'] = editingSnippetId
+    try {
+      await request('/mapping/roots/snippets', editingSnippetId === null ? 'POST' : 'PUT', body)
+      setMessage(editingSnippetId === null ? 'Snippet added.' : 'Snippet updated.')
+      setIsError(false)
+      await openSnippets(snippetRoot)
+      loadMappingData(Constants.force_reload)
+    } catch (e) {
+      setIsError(true)
+      setMessage(String(e))
+    }
+  }
+
+  const editSnippet = (snippet: any) => {
+    setEditingSnippetId(snippet.id)
+    setSnippetSection(snippet.section)
+    setSnippetOffset(String(snippet.offset))
+  }
+
+  const deleteSnippet = async (snippet: any) => {
+    try {
+      await request('/mapping/roots/snippets', 'DELETE', {
+        'api-id': api.id, 'snippet-id': snippet.id
+      })
+      setMessage('Snippet removed.')
+      setIsError(false)
+      await openSnippets(snippetRoot as Root)
+      loadMappingData(Constants.force_reload)
+    } catch (e) {
+      setIsError(true)
+      setMessage(String(e))
+    }
+  }
 
   const addRoot = async () => {
     setMessage('')
@@ -240,12 +318,58 @@ export const ManageRootsModal: React.FunctionComponent<{
             <FlexItem>
               <Button size='sm' variant='secondary' onClick={() => saveRoot(root)}>Save revision</Button>
             </FlexItem>
+            {root.work_item_type === 'document' && (
+              <FlexItem>
+                <Button size='sm' variant='secondary' onClick={() => openSnippets(root)}>Manage snippets</Button>
+              </FlexItem>
+            )}
             <FlexItem>
               <Button size='sm' variant='danger' onClick={() => removeRoot(root)}>Remove</Button>
             </FlexItem>
           </Flex>
         </div>
       ))}
+      {snippetRoot && (
+        <div className='pf-v5-u-mt-lg'>
+          <Title headingLevel='h3' size='lg'>Document snippets · root #{snippetRoot.id}</Title>
+          <p>Select text below to define a persistent section boundary.</p>
+          <CodeBlock className='code-fixed-height'>
+            <CodeBlockCode>
+              <div id='traceability-root-snippet-specification' data-offset={snippetOffset}
+                onMouseUp={captureSnippetSelection}>{snippetSpecification}</div>
+            </CodeBlockCode>
+          </CodeBlock>
+          <Form>
+            <FormGroup label='Snippet text' fieldId='traceability-root-snippet-text'>
+              <TextArea id='traceability-root-snippet-text' value={snippetSection}
+                onChange={(_event, value) => setSnippetSection(value)} />
+            </FormGroup>
+            <FormGroup label='Offset' fieldId='traceability-root-snippet-offset'>
+              <TextInput id='traceability-root-snippet-offset' value={snippetOffset}
+                onChange={(_event, value) => setSnippetOffset(value)} />
+            </FormGroup>
+            <Flex>
+              <FlexItem>
+                <Button onClick={saveSnippet} isDisabled={!snippetSection.trim() || !/^\d+$/.test(snippetOffset)}>
+                  {editingSnippetId === null ? 'Add snippet' : 'Save snippet'}
+                </Button>
+              </FlexItem>
+              <FlexItem><Button variant='link' onClick={() => { setEditingSnippetId(null); setSnippetSection(''); setSnippetOffset('0') }}>Clear</Button></FlexItem>
+              <FlexItem><Button variant='link' onClick={() => setSnippetRoot(null)}>Close snippets</Button></FlexItem>
+            </Flex>
+          </Form>
+          {rootSnippets.map((snippet: any) => (
+            <Flex key={snippet.id} alignItems={{ default: 'alignItemsCenter' }}>
+              <FlexItem flex={{ default: 'flex_1' }}>
+                <p>#{snippet.id} · offset {snippet.offset} · revision {snippet.version}</p>
+                <p>{snippet.section}</p>
+              </FlexItem>
+              <FlexItem><Button size='sm' variant='secondary' onClick={() => editSnippet(snippet)}>Edit</Button></FlexItem>
+              <FlexItem><Button size='sm' variant='danger' onClick={() => deleteSnippet(snippet)}>Delete</Button></FlexItem>
+            </Flex>
+          ))}
+        </div>
+      )}
       <Flex justifyContent={{ default: 'justifyContentFlexEnd' }}>
         <FlexItem><Button variant='primary' onClick={onClose}>Close</Button></FlexItem>
       </Flex>
