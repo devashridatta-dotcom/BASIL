@@ -12545,11 +12545,15 @@ class TraceabilityRoots(Resource):
             if any(field not in document_data for field in required_document_fields):
                 api_response.set_message("The new document requires title, description, document-type, spdx-relation and url")
                 return api_response.return_bad_request()
+            document_offset = parse_int(document_data.get("offset", 0))
+            if document_offset is None or document_offset < 0:
+                api_response.set_message("document offset must be a non-negative integer")
+                return api_response.return_bad_request()
             document = DocumentModel(
                 document_data["title"], document_data["description"],
                 document_data["document-type"], document_data["spdx-relation"],
                 document_data["url"], document_data.get("section", ""),
-                int(document_data.get("offset", 0)), 1, user,
+                document_offset, 0, user,
             )
             dbi.session.add(document)
             dbi.session.flush()
