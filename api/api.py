@@ -13211,12 +13211,56 @@ class SafetyAssertionUsage(Resource):
             (ApiJustificationModel, "justification", "justification_id"),
             (ApiDocumentModel, "document", "document_id"),
         )
+        mapping_ids = {}
         for mapping_model, work_item_type, id_field in direct_mapping_types:
             rows = dbi.session.query(mapping_model).filter(
                 mapping_model.api_id == api.id
             ).all()
+            mapping_ids[mapping_model] = {row.id for row in rows}
             for row in rows:
                 targets.add((work_item_type, getattr(row, id_field)))
+
+        # Walk mapping identities rather than work-item identities: one reusable
+        # work item can participate in several independent component trees.
+        nested_mapping_types = (
+            (SwRequirementSwRequirementModel, "sw-requirement", "sw_requirement_id", (
+                ("sw_requirement_mapping_api_id", ApiSwRequirementModel),
+                ("sw_requirement_mapping_sw_requirement_id", SwRequirementSwRequirementModel),
+            )),
+            (SwRequirementTestSpecificationModel, "test-specification", "test_specification_id", (
+                ("sw_requirement_mapping_api_id", ApiSwRequirementModel),
+                ("sw_requirement_mapping_sw_requirement_id", SwRequirementSwRequirementModel),
+            )),
+            (SwRequirementTestCaseModel, "test-case", "test_case_id", (
+                ("sw_requirement_mapping_api_id", ApiSwRequirementModel),
+                ("sw_requirement_mapping_sw_requirement_id", SwRequirementSwRequirementModel),
+            )),
+            (TestSpecificationTestCaseModel, "test-case", "test_case_id", (
+                ("test_specification_mapping_api_id", ApiTestSpecificationModel),
+                ("test_specification_mapping_sw_requirement_id", SwRequirementTestSpecificationModel),
+            )),
+            (DocumentDocumentModel, "document", "document_id", (
+                ("document_mapping_api_id", ApiDocumentModel),
+                ("document_mapping_document_id", DocumentDocumentModel),
+            )),
+        )
+        changed = True
+        while changed:
+            changed = False
+            for mapping_model, work_item_type, id_field, parents in nested_mapping_types:
+                conditions = [
+                    getattr(mapping_model, field).in_(mapping_ids[parent])
+                    for field, parent in parents if mapping_ids.get(parent)
+                ]
+                if not conditions:
+                    continue
+                seen = mapping_ids.setdefault(mapping_model, set())
+                rows = dbi.session.query(mapping_model).filter(or_(*conditions)).all()
+                for row in rows:
+                    if row.id not in seen:
+                        seen.add(row.id)
+                        targets.add((work_item_type, getattr(row, id_field)))
+                        changed = True
 
         links = dbi.session.query(SafetyAssertionWorkItemModel).order_by(
             SafetyAssertionWorkItemModel.id

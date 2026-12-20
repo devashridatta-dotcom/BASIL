@@ -6,6 +6,8 @@ from db.models.user import UserModel
 from db.models.api import ApiModel
 from db.models.traceability_root import TraceabilityRootModel
 from db.models.sw_requirement import SwRequirementModel
+from db.models.api_sw_requirement import ApiSwRequirementModel
+from db.models.sw_requirement_sw_requirement import SwRequirementSwRequirementModel
 from db.models.safety_assertion import (
     SafetyAssertionHistoryModel,
     SafetyAssertionModel,
@@ -213,3 +215,45 @@ def test_assertion_mutations_require_authentication_and_write_role(
     assert client.delete(f"{_URL}/{assertion_id}/work-items", json={
         **_auth(guest_authentication), "id": 1,
     }).status_code == HTTPStatus.FORBIDDEN
+
+
+def test_usage_includes_deeply_nested_work_items_and_excludes_other_components(
+    client, client_db, user_authentication
+):
+    auth = _auth(user_authentication)
+    user = client_db.session.query(UserModel).filter_by(id=auth["user-id"]).one()
+    component = ApiModel("railway-nested-usage", "railway", "1.0", "",
+                         "test", "", "", 0, 0, "", user)
+    other = ApiModel("unrelated-usage", "railway", "1.0", "",
+                     "test", "", "", 0, 0, "", user)
+    requirements = [
+        SwRequirementModel(f"Nested braking requirement {index}", "Railway test.", user)
+        for index in range(3)
+    ]
+    assertion = SafetyAssertionModel("SIL-4", "Braking sensor integrity is maintained.", user)
+    client_db.session.add_all([component, other, assertion, *requirements])
+    client_db.session.flush()
+    direct = ApiSwRequirementModel(component, requirements[0], "", 0, 100, user)
+    client_db.session.add(direct)
+    client_db.session.flush()
+    child = SwRequirementSwRequirementModel(direct, None, requirements[1], 100, user)
+    client_db.session.add(child)
+    client_db.session.flush()
+    grandchild = SwRequirementSwRequirementModel(None, child, requirements[2], 100, user)
+    client_db.session.add(grandchild)
+    client_db.session.commit()
+    linked = client.post(f"{_URL}/{assertion.id}/work-items", json={
+        **auth, "work_item_type": "sw-requirement",
+        "work_item_id": requirements[2].id, "work_item_version": "1",
+    })
+    assert linked.status_code == HTTPStatus.CREATED
+    visible = client.get("/safety-assertions/usage", query_string={
+        **auth, "api-id": component.id,
+    })
+    assert visible.status_code == HTTPStatus.OK
+    assert linked.json["id"] in {row["id"] for row in visible.json}
+    unrelated = client.get("/safety-assertions/usage", query_string={
+        **auth, "api-id": other.id,
+    })
+    assert unrelated.status_code == HTTPStatus.OK
+    assert unrelated.json == []
