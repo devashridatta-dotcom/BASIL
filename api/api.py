@@ -12562,9 +12562,6 @@ class TraceabilityRoots(Resource):
             except (TypeError, ValueError):
                 api_response.set_message("work-item-id must be positive")
                 return api_response.return_bad_request()
-        except ValueError:
-            api_response.set_message("Unsupported work-item-type")
-            return api_response.return_bad_request()
         item = dbi.session.query(model).filter(model.id == work_item_id).first()
         if item is None:
             api_response.set_message("The requested work item does not exist")
