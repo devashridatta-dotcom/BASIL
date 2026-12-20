@@ -764,6 +764,7 @@ def split_section(_to_splits, _that_split, _work_item_type):
                 _TSs: [],
                 _SRs: [],
                 _Ds: [],
+                "snippets": [],
             }
 
             for j in range(len(_to_split[_SRs])):
@@ -776,6 +777,8 @@ def split_section(_to_splits, _that_split, _work_item_type):
                 tmp_section[_Js].append(_to_split[_Js][j].copy())
             for j in range(len(_to_split[_Ds])):
                 tmp_section[_Ds].append(_to_split[_Ds][j].copy())
+            for snippet in _to_split.get("snippets", []):
+                tmp_section["snippets"].append(snippet.copy())
 
             sections.append(tmp_section)
 
@@ -809,6 +812,7 @@ def split_section(_to_splits, _that_split, _work_item_type):
                     _TSs: [],
                     _SRs: [],
                     _Ds: [],
+                    "snippets": [],
                 }
 
                 for j in range(len(_to_split[_SRs])):
@@ -836,7 +840,7 @@ def split_section(_to_splits, _that_split, _work_item_type):
     return sections
 
 
-def get_split_sections(_specification, _mapping, _work_item_types):
+def get_split_sections(_specification, _mapping, _work_item_types, _seed_snippets=None):
     """
     _mapping: list of x_y (e.g. ApiSwRequirement) with nested mapping
               each row has its own specification section information
@@ -857,8 +861,19 @@ def get_split_sections(_specification, _mapping, _work_item_types):
             _SRs: [],
             _Js: [],
             _Ds: [],
+            "snippets": [],
         }
     ]
+
+    for snippet in (_seed_snippets or []):
+        seed = {
+            "section": snippet["section"],
+            "offset": snippet["offset"],
+            "coverage": 0,
+            "covered": 0,
+            "gap": 100,
+        }
+        mapped_sections = split_section(mapped_sections, seed, "snippet")
 
     for iWIT in range(len(_work_item_types)):
         _items_key = f"{_work_item_types[iWIT]}s"
@@ -902,6 +917,7 @@ def get_split_sections(_specification, _mapping, _work_item_types):
                         len(mapped_sections[iS][_TCs]),
                         len(mapped_sections[iS][_Js]),
                         len(mapped_sections[iS][_Ds]),
+                        len(mapped_sections[iS]["snippets"]),
                     ]
                 )
                 == 0
