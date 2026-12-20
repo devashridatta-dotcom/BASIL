@@ -1,4 +1,5 @@
 from http import HTTPStatus
+from pathlib import Path
 
 from db.models.api import ApiModel
 from db.models.document import DocumentModel
@@ -248,3 +249,32 @@ def test_api_mapping_post_persists_explicit_root_id(
     mapping = client_db.session.query(ApiSwRequirementModel).filter_by(
         api_id=api.id, root_id=root_id).one()
     assert mapping.root_id == root_id
+
+
+
+def test_external_document_changes_mark_existing_snippets_stale(
+    client, client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    user = client_db.session.query(UserModel).filter_by(
+        id=user_authentication.json["id"]).one()
+    root = TraceabilityRootModel(
+        api_id=api.id, work_item_type="document",
+        work_item_id=document.id, work_item_version=None, order_index=0,
+    )
+    client_db.session.add(root)
+    client_db.session.flush()
+    snippet = TraceabilitySnippetModel(
+        api.id, root.id, "Railway safety requirement section.", 0, user)
+    client_db.session.add(snippet)
+    client_db.session.commit()
+
+    Path(document.url).write_text("Changed external document text.\n")
+    result = get_root_traceability_sections(client_db, api)
+    assert result["stale_snippets"][str(root.id)][0]["match"] is False
+
+    response = client.get("/mapping/roots/snippets", query_string={
+        **_auth(user_authentication), "api-id": api.id, "root-id": root.id,
+    })
+    assert response.status_code == HTTPStatus.OK
+    assert response.json[0]["match"] is False
