@@ -12556,6 +12556,7 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
     result_roots = []
     sections_by_root = {}
     unmapped_by_root = {}
+    stale_snippets_by_root = {}
     weighted_coverage = 0.0
     total_weight = 0
 
@@ -12619,13 +12620,19 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
                 mapping[mapping_key].append(row_data)
 
         snippets = []
+        stale_snippets = []
         if root is not None and root_type == "document":
-            snippets = [
-                item.as_dict(dbi.session)
-                for item in dbi.session.query(TraceabilitySnippetModel).filter(
-                    TraceabilitySnippetModel.root_id == root.id
-                ).order_by(TraceabilitySnippetModel.offset, TraceabilitySnippetModel.id).all()
-            ]
+            for item in dbi.session.query(TraceabilitySnippetModel).filter(
+                TraceabilitySnippetModel.root_id == root.id
+            ).order_by(TraceabilitySnippetModel.offset, TraceabilitySnippetModel.id).all():
+                snippet_data = item.as_dict(dbi.session)
+                snippet_data["match"] = (
+                    specification[item.offset:item.offset + len(item.section)] == item.section
+                )
+                if snippet_data["match"]:
+                    snippets.append(snippet_data)
+                else:
+                    stale_snippets.append(snippet_data)
 
         mapped_sections = get_split_sections(
             specification, mapping, [_SR, _TS, _TC, _J, _D], snippets
@@ -12650,11 +12657,13 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
         total_weight += root_weight
         sections_by_root[root_key] = mapped_sections
         unmapped_by_root[root_key] = unmapped_sections
+        stale_snippets_by_root[root_key] = stale_snippets
 
     return {
         "roots": result_roots,
         "sections": sections_by_root,
         "unmapped": unmapped_by_root,
+        "stale_snippets": stale_snippets_by_root,
         "total_coverage": round(weighted_coverage / total_weight, 2) if total_weight else 0,
     }
 
@@ -12955,10 +12964,20 @@ class TraceabilitySnippets(Resource):
         ).first()
         if root is None:
             return api_response.return_not_found()
+        item_data = root.resolve_work_item(dbi.session)
+        specification = get_api_specification(item_data.get("url", "")) if item_data else None
         snippets = dbi.session.query(TraceabilitySnippetModel).filter(
             TraceabilitySnippetModel.root_id == root.id
         ).order_by(TraceabilitySnippetModel.offset, TraceabilitySnippetModel.id).all()
-        api_response.set_data([item.as_dict(dbi.session, full_data=True) for item in snippets])
+        result = []
+        for item in snippets:
+            snippet_data = item.as_dict(dbi.session, full_data=True)
+            snippet_data["match"] = (
+                specification is not None and
+                specification[item.offset:item.offset + len(item.section)] == item.section
+            )
+            result.append(snippet_data)
+        api_response.set_data(result)
         return api_response.return_ok()
 
     @api_response_decorator
