@@ -24,6 +24,7 @@ export interface MappingTestCaseModalProps {
   setModalShowState
   setModalOffset
   setModalSection
+  rootId?: string
 }
 
 export const MappingTestCaseModal: React.FunctionComponent<MappingTestCaseModalProps> = ({
@@ -44,6 +45,7 @@ export const MappingTestCaseModal: React.FunctionComponent<MappingTestCaseModalP
   api,
   setModalOffset,
   setModalSection
+  rootId,
 }: MappingTestCaseModalProps) => {
   const [isModalOpen, setIsModalOpen] = React.useState(false)
   const [testCases, setTestCases] = React.useState([])
@@ -170,6 +172,7 @@ export const MappingTestCaseModal: React.FunctionComponent<MappingTestCaseModalP
                 modalSection={modalSection}
                 setModalOffset={setModalOffset}
                 setModalSection={setModalSection}
+              rootId={rootId}
               />
             </TabContentBody>
           </TabContent>
