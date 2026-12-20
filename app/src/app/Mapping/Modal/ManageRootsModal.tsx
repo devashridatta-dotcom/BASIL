@@ -30,6 +30,9 @@ type Root = {
   order_index: number
   work_item: any
   available: boolean
+  text_load_status?: string
+  coverage?: number
+  coverage_contribution?: number
 }
 
 export const ManageRootsModal: React.FunctionComponent<{
@@ -46,6 +49,8 @@ export const ManageRootsModal: React.FunctionComponent<{
   const [rootHistories, setRootHistories] = React.useState<Record<number, any[]>>({})
   const [userFiles, setUserFiles] = React.useState<any[]>([])
   const [sourceMode, setSourceMode] = React.useState('url')
+  const [specificationAnalysis, setSpecificationAnalysis] = React.useState<any>(null)
+  const [analysisRoot, setAnalysisRoot] = React.useState<number | null>(null)
   const [rootFilter, setRootFilter] = React.useState('')
   const canWrite = !auth.isGuest() && api?.permissions?.includes('w')
   const [roots, setRoots] = React.useState<Root[]>([])
@@ -159,6 +164,24 @@ export const ManageRootsModal: React.FunctionComponent<{
     } catch (e) {
       setIsError(true)
       setMessage(String(e))
+    }
+  }
+
+  const checkRoot = async (root: Root, repair = false) => {
+    if (repair && !canWrite) return
+    try {
+      const query = '?id=' + api.id + '&root-id=' + root.id + '&' + authQuery
+      if (repair) await request('/apis/fix-specification-warnings' + query)
+      const result = await request('/apis/check-specification' + query)
+      setAnalysisRoot(root.id)
+      setSpecificationAnalysis(result)
+      setIsError(false)
+      setMessage(repair ? 'Unambiguous offsets repaired for this root.' : 'Root specification checked.')
+      loadMappingData(Constants.force_reload)
+      if (snippetRoot?.id === root.id) await openSnippets(root)
+    } catch (error) {
+      setIsError(true)
+      setMessage(String(error))
     }
   }
 
@@ -410,6 +433,7 @@ export const ManageRootsModal: React.FunctionComponent<{
                   ? root.work_item?.title || root.work_item?.description || ''
                   : 'Referenced work item or revision is unavailable.'}
               </p>
+              <p>Source: {root.text_load_status} · Coverage: {root.coverage ?? 0}% · Weight: {root.coverage_contribution ?? 0}%</p>
               <small>
                 Current selection: {root.version_mode === 'latest' ? 'Latest revision' : 'Pinned revision ' + root.work_item_version}
               </small>
@@ -435,6 +459,8 @@ export const ManageRootsModal: React.FunctionComponent<{
                 <Button size='sm' variant='secondary' onClick={() => openSnippets(root)}>
                   Manage snippets
                 </Button>
+                <Button size='sm' variant='link' onClick={() => checkRoot(root)}>Check source</Button>
+                <Button size='sm' variant='link' isDisabled={!canWrite} onClick={() => checkRoot(root, true)}>Repair offsets</Button>
               </FlexItem>
             )}
             <FlexItem>
@@ -445,6 +471,18 @@ export const ManageRootsModal: React.FunctionComponent<{
           </Flex>
         </div>
       ))}
+      {specificationAnalysis && (
+        <div aria-label='Root specification analysis'>
+          <h3>Source analysis · root #{analysisRoot}</h3>
+          {Object.entries(specificationAnalysis).map(([type, result]: [string, any]) => (
+            <div key={type}>
+              <strong>{type}</strong>: {result.ok?.length || 0} current, {result.warning?.length || 0} repairable, {result.ko?.length || 0} unresolved
+              {(result.warning || []).map((item) => <p key={item.id}>{item.title}: offset {item['old-offset']} → {item['new-offset']}</p>)}
+              {(result.ko || []).map((item) => <p key={item.id}>{item.title}: text missing or ambiguous; review required</p>)}
+            </div>
+          ))}
+        </div>
+      )}
       {snippetRoot && (
         <div className='pf-v5-u-mt-lg'>
           <Title headingLevel='h3' size='lg'>

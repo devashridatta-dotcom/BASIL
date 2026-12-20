@@ -69,6 +69,11 @@ jobs:
       - run: npm run type-check
       - run: npm test -- --runInBand --coverage
       - run: npm run build
+      - name: Formatting preview
+        if: always()
+        run: |
+          npx prettier --write src/app > /tmp/format-list.txt
+          git diff -- src/app
 
   lint:
     name: Lint Python and JavaScript
@@ -88,6 +93,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install flake8
 
+      - name: Inventory legacy references
+        run: git grep -n -E 'raw_specification_url|raw-specification-url' -- api app/src db || true
       - name: Run flake8
         run: flake8 api/ db/
 

@@ -24,7 +24,8 @@ def _context(client_db, user_authentication, tmp_path):
     for index in range(2):
         source = tmp_path / f"root-{index}.txt"
         source.write_text("alpha beta gamma")
-        document = DocumentModel(f"Railway source {index}", "Independent source", "file", "", str(source), "", 0, 1, user)
+        document = DocumentModel(f"Railway source {index}", "Independent source", "file", "",
+                                 str(source), "", 0, 1, user)
         client_db.session.add(document)
         client_db.session.flush()
         root = TraceabilityRootModel(api_id=component.id, work_item_type="document",
@@ -91,7 +92,9 @@ def test_html_and_spdx_preserve_distinct_root_and_revision_context(
     assert {snippet.name for snippet in snippets} == {str(source) for source in sources}
 
 
-@pytest.mark.parametrize("item_type", ["document", "sw-requirement", "test-case", "test-specification", "justification"])
+@pytest.mark.parametrize("item_type", [
+    "document", "sw-requirement", "test-case", "test-specification", "justification",
+])
 def test_root_picker_search_is_authenticated_by_component_read_policy(
     client, client_db, user_authentication, tmp_path, item_type
 ):

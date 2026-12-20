@@ -1208,7 +1208,6 @@ def get_api_sw_requirements_mapping_sections(dbi, api, config={}):
         return {"mapped": [section for sections in matrix["sections"].values() for section in sections],
                 "unmapped": [item for items in matrix["unmapped"].values() for item in items]}
 
-
     include_justifications = bool_from_string(config.get(EXP_CONF_INCLUDE_JUSTIFICATIONS, "true"))
     include_documents = bool_from_string(config.get(EXP_CONF_INCLUDE_DOCUMENTS, "true"))
 
@@ -1429,10 +1428,12 @@ def check_direct_work_items_against_another_spec_file(db_session, spec, api, roo
         return ret
 
     # ApiSwRequirement
-    api_srs = db_session.query(ApiSwRequirementModel).filter(ApiSwRequirementModel.api_id == api.id, ApiSwRequirementModel.root_id == root_id).all()
+    api_srs = db_session.query(ApiSwRequirementModel).filter(
+        ApiSwRequirementModel.api_id == api.id, ApiSwRequirementModel.root_id == root_id
+    ).all()
     for api_sr in api_srs:
         if api_sr.section and (spec[api_sr.offset:api_sr.offset + len(api_sr.section)] == api_sr.section
-                                   or spec.count(api_sr.section) == 1):
+                                or spec.count(api_sr.section) == 1):
             if spec[api_sr.offset:api_sr.offset + len(api_sr.section)] == api_sr.section:
                 ret["sw-requirements"]["ok"].append({"id": api_sr.id, "title": api_sr.sw_requirement.title})
             else:
@@ -1448,10 +1449,12 @@ def check_direct_work_items_against_another_spec_file(db_session, spec, api, roo
             ret["sw-requirements"]["ko"].append({"id": api_sr.id, "title": api_sr.sw_requirement.title})
 
     # ApiTestSpecification
-    api_tss = db_session.query(ApiTestSpecificationModel).filter(ApiTestSpecificationModel.api_id == api.id, ApiTestSpecificationModel.root_id == root_id).all()
+    api_tss = db_session.query(ApiTestSpecificationModel).filter(
+        ApiTestSpecificationModel.api_id == api.id, ApiTestSpecificationModel.root_id == root_id
+    ).all()
     for api_ts in api_tss:
         if api_ts.section and (spec[api_ts.offset:api_ts.offset + len(api_ts.section)] == api_ts.section
-                                   or spec.count(api_ts.section) == 1):
+                                or spec.count(api_ts.section) == 1):
             if spec[api_ts.offset:api_ts.offset + len(api_ts.section)] == api_ts.section:
                 ret["test-specifications"]["ok"].append({"id": api_ts.id, "title": api_ts.test_specification.title})
             else:
@@ -1467,10 +1470,12 @@ def check_direct_work_items_against_another_spec_file(db_session, spec, api, roo
             ret["test-specifications"]["ko"].append({"id": api_ts.id, "title": api_ts.test_specification.title})
 
     # ApiTestCase
-    api_tcs = db_session.query(ApiTestCaseModel).filter(ApiTestCaseModel.api_id == api.id, ApiTestCaseModel.root_id == root_id).all()
+    api_tcs = db_session.query(ApiTestCaseModel).filter(
+        ApiTestCaseModel.api_id == api.id, ApiTestCaseModel.root_id == root_id
+    ).all()
     for api_tc in api_tcs:
         if api_tc.section and (spec[api_tc.offset:api_tc.offset + len(api_tc.section)] == api_tc.section
-                                   or spec.count(api_tc.section) == 1):
+                                or spec.count(api_tc.section) == 1):
             if spec[api_tc.offset:api_tc.offset + len(api_tc.section)] == api_tc.section:
                 ret["test-cases"]["ok"].append({"id": api_tc.id, "title": api_tc.test_case.title})
             else:
@@ -1486,10 +1491,12 @@ def check_direct_work_items_against_another_spec_file(db_session, spec, api, roo
             ret["test-cases"]["ko"].append({"id": api_tc.id, "title": api_tc.test_case.title})
 
     # ApiJustification
-    api_js = db_session.query(ApiJustificationModel).filter(ApiJustificationModel.api_id == api.id, ApiJustificationModel.root_id == root_id).all()
+    api_js = db_session.query(ApiJustificationModel).filter(
+        ApiJustificationModel.api_id == api.id, ApiJustificationModel.root_id == root_id
+    ).all()
     for api_j in api_js:
         if api_j.section and (spec[api_j.offset:api_j.offset + len(api_j.section)] == api_j.section
-                                   or spec.count(api_j.section) == 1):
+                                or spec.count(api_j.section) == 1):
             if spec[api_j.offset:api_j.offset + len(api_j.section)] == api_j.section:
                 ret["justifications"]["ok"].append({"id": api_j.id, "title": api_j.justification.description})
             else:
@@ -1505,10 +1512,12 @@ def check_direct_work_items_against_another_spec_file(db_session, spec, api, roo
             ret["justifications"]["ko"].append({"id": api_j.id, "title": api_j.justification.description})
 
     # ApiDocument
-    api_docs = db_session.query(ApiDocumentModel).filter(ApiDocumentModel.api_id == api.id, ApiDocumentModel.root_id == root_id).all()
+    api_docs = db_session.query(ApiDocumentModel).filter(
+        ApiDocumentModel.api_id == api.id, ApiDocumentModel.root_id == root_id
+    ).all()
     for api_doc in api_docs:
         if api_doc.section and (spec[api_doc.offset:api_doc.offset + len(api_doc.section)] == api_doc.section
-                                   or spec.count(api_doc.section) == 1):
+                                or spec.count(api_doc.section) == 1):
             if spec[api_doc.offset:api_doc.offset + len(api_doc.section)] == api_doc.section:
                 ret["documents"]["ok"].append({"id": api_doc.id, "title": api_doc.document.title})
             else:
@@ -3228,7 +3237,6 @@ class FixNewSpecificationWarnings(Resource):
                 sr_all[0].offset = analysis["sw-requirements"]["warning"][i]["new-offset"]
                 sr_all[0].edited_by = user
                 sr_all[0].edited_by_id = user.id
-                dbi.session.commit()
 
         # ApiTestSpecification
         for i in range(len(analysis["test-specifications"]["warning"])):
@@ -3241,7 +3249,6 @@ class FixNewSpecificationWarnings(Resource):
                 ts_all[0].offset = analysis["test-specifications"]["warning"][i]["new-offset"]
                 ts_all[0].edited_by = user
                 ts_all[0].edited_by_id = user.id
-                dbi.session.commit()
 
         # ApiTestCase
         for i in range(len(analysis["test-cases"]["warning"])):
@@ -3254,7 +3261,6 @@ class FixNewSpecificationWarnings(Resource):
                 tc_all[0].offset = analysis["test-cases"]["warning"][i]["new-offset"]
                 tc_all[0].edited_by = user
                 tc_all[0].edited_by_id = user.id
-                dbi.session.commit()
 
         # ApiJustification
         for i in range(len(analysis["justifications"]["warning"])):
@@ -3267,7 +3273,6 @@ class FixNewSpecificationWarnings(Resource):
                 j_all[0].offset = analysis["justifications"]["warning"][i]["new-offset"]
                 j_all[0].edited_by = user
                 j_all[0].edited_by_id = user.id
-                dbi.session.commit()
 
         # ApiDocument
         for i in range(len(analysis["documents"]["warning"])):
@@ -3280,8 +3285,15 @@ class FixNewSpecificationWarnings(Resource):
                 doc_all[0].offset = analysis["documents"]["warning"][i]["new-offset"]
                 doc_all[0].edited_by = user
                 doc_all[0].edited_by_id = user.id
-                dbi.session.commit()
 
+        if root_id is not None:
+            for snippet in dbi.session.query(TraceabilitySnippetModel).filter_by(root_id=root_id).all():
+                if (spec[snippet.offset:snippet.offset + len(snippet.section)] != snippet.section
+                        and snippet.section and spec.count(snippet.section) == 1):
+                    snippet.offset = spec.index(snippet.section)
+                    snippet.edited_by = user
+                    snippet.edited_by_id = user.id
+        dbi.session.commit()
         api_response.set_data(True)
         return api_response.return_ok()
 
@@ -5011,7 +5023,7 @@ def build_root_dynamic_view(dbi, api, root_id, api_specification):
                     groups[wi_id]["version"] = row_dict["version"]
             groups[wi_id]["snippets"].append(snippet)
         return list(groups.values())
-    
+
     sr_rows = (
         dbi.session.query(ApiSwRequirementModel)
         .filter(ApiSwRequirementModel.api_id == api.id, ApiSwRequirementModel.root_id == root_id)
@@ -5030,7 +5042,7 @@ def build_root_dynamic_view(dbi, api, root_id, api_specification):
                 snippet[_SRs] = children.get(_SRs, [])
                 snippet[_TSs] = children.get(_TSs, [])
                 snippet[_TCs] = children.get(_TCs, [])
-    
+
     ts_rows = (
         dbi.session.query(ApiTestSpecificationModel)
         .filter(ApiTestSpecificationModel.api_id == api.id, ApiTestSpecificationModel.root_id == root_id)
@@ -5038,7 +5050,7 @@ def build_root_dynamic_view(dbi, api, root_id, api_specification):
         .all()
     )
     grouped_tss = _group_mappings(ts_rows, _TS, "test_specification_id")
-    
+
     tc_rows = (
         dbi.session.query(ApiTestCaseModel)
         .filter(ApiTestCaseModel.api_id == api.id, ApiTestCaseModel.root_id == root_id)
@@ -5046,7 +5058,7 @@ def build_root_dynamic_view(dbi, api, root_id, api_specification):
         .all()
     )
     grouped_tcs = _group_mappings(tc_rows, _TC, "test_case_id")
-    
+
     j_rows = (
         dbi.session.query(ApiJustificationModel)
         .filter(ApiJustificationModel.api_id == api.id, ApiJustificationModel.root_id == root_id)
@@ -5054,7 +5066,7 @@ def build_root_dynamic_view(dbi, api, root_id, api_specification):
         .all()
     )
     grouped_js = _group_mappings(j_rows, _J, "justification_id")
-    
+
     doc_rows = (
         dbi.session.query(ApiDocumentModel)
         .filter(ApiDocumentModel.api_id == api.id, ApiDocumentModel.root_id == root_id)
@@ -5071,7 +5083,7 @@ def build_root_dynamic_view(dbi, api, root_id, api_specification):
                 }
                 children = get_document_children(dbi, dummy_dm)
                 snippet[_Ds] = children.get(_Ds, [])
-    
+
     ret = {
         "specification": api_specification,
         _SRs: grouped_srs,
@@ -5080,7 +5092,7 @@ def build_root_dynamic_view(dbi, api, root_id, api_specification):
         _Js: grouped_js,
         _Ds: grouped_docs,
     }
-    
+
     return ret
 
 
@@ -5092,7 +5104,14 @@ class ApiDynamicViewMapping(Resource):
     def get(self, api: ApiModel = None, user: UserModel = None,
             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         args = get_query_string_args(request.args)
+        if "root-id" in args:
+            try:
+                traceability_integer(args["root-id"], 1)
+            except (TypeError, ValueError):
+                return api_response.return_bad_request()
         matrix = get_root_traceability_sections(dbi, api, args.get("root-id"))
+        if "root-id" in args and not matrix["roots"]:
+            return api_response.return_not_found()
         views = []
         for root in matrix["roots"]:
             item = root.get("work_item") or {}
@@ -12720,12 +12739,18 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
             specification = "\u200b" if root_item is not None else None
             root_data = root.as_dict(dbi.session)
 
+        root_data["text_load_status"] = (
+            "not_applicable" if root_type != "document" else "loaded" if specification is not None else "unavailable"
+        )
+        root_data["weight"] = max(len(specification or ""), 1)
+        root_data["coverage"] = 0
         result_roots.append(root_data)
         root_key = str(root_id if root_id is not None else 0)
         if specification is None:
             sections_by_root[root_key] = []
             unmapped_by_root[root_key] = []
             stale_snippets_by_root[root_key] = []
+            total_weight += 1
             continue
 
         mapping = {_A: api.as_dict(), _SRs: [], _TSs: [], _TCs: [], _Js: [], _Ds: []}
@@ -12784,11 +12809,17 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
         root_coverage = sum(
             section["covered"] * len(section["section"]) for section in mapped_sections
         )
+        root_data["coverage"] = round(root_coverage / root_weight, 2)
         weighted_coverage += root_coverage
         total_weight += root_weight
         sections_by_root[root_key] = mapped_sections
         unmapped_by_root[root_key] = unmapped_sections
         stale_snippets_by_root[root_key] = stale_snippets
+
+    for root_data in result_roots:
+        root_data["coverage_contribution"] = (
+            round(root_data["weight"] / total_weight * 100, 2) if total_weight else 0
+        )
 
     return {
         "roots": result_roots,
@@ -12807,8 +12838,24 @@ class RootTraceabilityMapping(Resource):
     def get(self, api: ApiModel = None, user: UserModel = None,
             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         args = get_query_string_args(request.args)
+        for field in ("root-id", "snippet-id"):
+            if field in args:
+                try:
+                    traceability_integer(args[field], 1)
+                except (TypeError, ValueError):
+                    api_response.set_message(field + " must be a positive integer")
+                    return api_response.return_bad_request()
         api_response.set_data(get_root_traceability_sections(dbi, api, args.get("root-id")))
         return api_response.return_ok()
+
+
+def traceability_integer(value, minimum=0):
+    """Reject booleans, fractions and coercions at the root API boundary."""
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise ValueError("Expected an integer")
+    if not str(value).isdigit() or int(value) < minimum:
+        raise ValueError("Integer outside allowed range")
+    return int(value)
 
 
 class RootWorkItemSearch(Resource):
@@ -12827,17 +12874,20 @@ class RootWorkItemSearch(Resource):
         term = str(args.get("search", "")).strip().lower()
         if len(term) > 200:
             return api_response.return_bad_request()
-        query = dbi.session.query(model).order_by(model.id.desc())
-        # Literal substring matching avoids treating user search as SQL wildcards.
+        query = dbi.session.query(model)
+        if term:
+            from sqlalchemy import or_, cast, String
+            fields = [model.id] + [getattr(model, key) for key in ("title", "description", "api") if hasattr(model, key)]
+            escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            query = query.filter(or_(*[
+                cast(field, String).ilike("%" + escaped + "%", escape="\\") for field in fields
+            ]))
         candidates = []
-        for item in query.yield_per(100):
+        for item in query.order_by(model.id.desc()).yield_per(50):
             if item_type == "api" and "r" not in get_api_user_permissions(item, user, dbi.session):
                 continue
             title = getattr(item, "title", getattr(item, "api", getattr(item, "description", ""))) or ""
-            description = getattr(item, "description", "") or ""
-            if term and term not in str(item.id) and term not in (title + " " + description).lower():
-                continue
-            candidates.append({"id": item.id, "title": title, "description": description})
+            candidates.append({"id": item.id, "title": title, "description": getattr(item, "description", "") or ""})
             if len(candidates) == 50:
                 break
         api_response.set_data(candidates)
@@ -12855,7 +12905,9 @@ class TraceabilityRoots(Resource):
         roots = dbi.session.query(TraceabilityRootModel).filter(
             TraceabilityRootModel.api_id == api.id
         ).order_by(TraceabilityRootModel.order_index, TraceabilityRootModel.id).all()
-        api_response.set_data([root.as_dict(dbi.session) for root in roots])
+        matrix = get_root_traceability_sections(dbi, api)
+        configured = {root.id for root in roots}
+        api_response.set_data([root for root in matrix["roots"] if root["id"] in configured])
         return api_response.return_ok()
 
     @api_response_decorator
@@ -12863,6 +12915,14 @@ class TraceabilityRoots(Resource):
     def post(self, api: ApiModel = None, user: UserModel = None,
              dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
+        for field in ("root-id", "snippet-id"):
+            if field in data:
+                try:
+                    traceability_integer(data[field], 1)
+                except (TypeError, ValueError):
+                    api_response.set_message(field + " must be a positive integer")
+                    return api_response.return_bad_request()
+        dbi.session.query(ApiModel).filter_by(id=api.id).with_for_update().one()
         work_item_type = str(data.get("work-item-type", "")).strip().replace("-", "_")
         work_item_id = data.get("work-item-id")
         work_item_version = data.get("work-item-version")
@@ -12872,7 +12932,7 @@ class TraceabilityRoots(Resource):
             return api_response.return_bad_request()
         if work_item_version not in (None, "", "latest"):
             try:
-                work_item_version = int(work_item_version)
+                work_item_version = traceability_integer(work_item_version, 1)
                 if work_item_version < 1:
                     raise ValueError()
             except (TypeError, ValueError):
@@ -12894,9 +12954,15 @@ class TraceabilityRoots(Resource):
                 api_response.set_message("work-item-id or a document work-item payload is required")
                 return api_response.return_bad_request()
             required_document_fields = ("title", "description", "document-type", "spdx-relation", "url")
-            if any(field not in document_data for field in required_document_fields):
+            if any(not isinstance(document_data.get(field), str) for field in required_document_fields):
                 api_response.set_message(
                     "The new document requires title, description, document-type, spdx-relation and url")
+                return api_response.return_bad_request()
+            if not document_data["title"].strip() or not document_data["url"].strip():
+                api_response.set_message("Document title and URL must not be empty")
+                return api_response.return_bad_request()
+            if document_data["document-type"] != "file":
+                api_response.set_message("A text root document must use document-type=file")
                 return api_response.return_bad_request()
             document_offset = parse_int(document_data.get("offset", 0))
             if document_offset is None or document_offset < 0:
@@ -12913,7 +12979,7 @@ class TraceabilityRoots(Resource):
             work_item_id = document.id
         else:
             try:
-                work_item_id = int(work_item_id)
+                work_item_id = traceability_integer(work_item_id, 1)
                 if work_item_id <= 0:
                     raise ValueError()
             except (TypeError, ValueError):
@@ -12942,7 +13008,7 @@ class TraceabilityRoots(Resource):
 
         order_index = data.get("order-index")
         try:
-            order_index = int(order_index) if order_index is not None else dbi.session.query(
+            order_index = traceability_integer(order_index) if order_index is not None else dbi.session.query(
                 TraceabilityRootModel).filter(TraceabilityRootModel.api_id == api.id).count()
             if order_index < 0:
                 raise ValueError()
@@ -12965,6 +13031,14 @@ class TraceabilityRoots(Resource):
     def put(self, api: ApiModel = None, user: UserModel = None,
             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
+        for field in ("root-id", "snippet-id"):
+            if field in data:
+                try:
+                    traceability_integer(data[field], 1)
+                except (TypeError, ValueError):
+                    api_response.set_message(field + " must be a positive integer")
+                    return api_response.return_bad_request()
+        dbi.session.query(ApiModel).filter_by(id=api.id).with_for_update().one()
         root = dbi.session.query(TraceabilityRootModel).filter(
             TraceabilityRootModel.id == data.get("root-id"),
             TraceabilityRootModel.api_id == api.id,
@@ -12977,7 +13051,7 @@ class TraceabilityRoots(Resource):
                 version = None
             else:
                 try:
-                    version = int(version)
+                    version = traceability_integer(version, 1)
                     if version < 1:
                         raise ValueError()
                 except (TypeError, ValueError):
@@ -13003,7 +13077,7 @@ class TraceabilityRoots(Resource):
             root.work_item_version = version
         if "order-index" in data:
             try:
-                root.order_index = int(data["order-index"])
+                root.order_index = traceability_integer(data["order-index"])
                 if root.order_index < 0:
                     raise ValueError()
             except (TypeError, ValueError):
@@ -13018,6 +13092,13 @@ class TraceabilityRoots(Resource):
     def delete(self, api: ApiModel = None, user: UserModel = None,
                dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
+        for field in ("root-id", "snippet-id"):
+            if field in data:
+                try:
+                    traceability_integer(data[field], 1)
+                except (TypeError, ValueError):
+                    api_response.set_message(field + " must be a positive integer")
+                    return api_response.return_bad_request()
         root = dbi.session.query(TraceabilityRootModel).filter(
             TraceabilityRootModel.id == data.get("root-id"),
             TraceabilityRootModel.api_id == api.id,
@@ -13052,6 +13133,13 @@ class WorkItemHistory(Resource):
     def get(self, api: ApiModel = None, user: UserModel = None,
             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         args = get_query_string_args(request.args)
+        for field in ("root-id", "snippet-id"):
+            if field in args:
+                try:
+                    traceability_integer(args[field], 1)
+                except (TypeError, ValueError):
+                    api_response.set_message(field + " must be a positive integer")
+                    return api_response.return_bad_request()
         work_item_type = str(args.get("work_item_type", args.get("work-item-type", ""))).strip().replace("-", "_")
         work_item_id = parse_int(args.get("id"))
         if work_item_id is None or work_item_id < 1:
@@ -13087,6 +13175,13 @@ class TraceabilityRootSpecification(Resource):
     def get(self, api: ApiModel = None, user: UserModel = None,
             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         args = get_query_string_args(request.args)
+        for field in ("root-id", "snippet-id"):
+            if field in args:
+                try:
+                    traceability_integer(args[field], 1)
+                except (TypeError, ValueError):
+                    api_response.set_message(field + " must be a positive integer")
+                    return api_response.return_bad_request()
         root = dbi.session.query(TraceabilityRootModel).filter(
             TraceabilityRootModel.id == args.get("root-id"),
             TraceabilityRootModel.api_id == api.id,
@@ -13132,6 +13227,13 @@ class TraceabilitySnippets(Resource):
     def get(self, api: ApiModel = None, user: UserModel = None,
             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         args = get_query_string_args(request.args)
+        for field in ("root-id", "snippet-id"):
+            if field in args:
+                try:
+                    traceability_integer(args[field], 1)
+                except (TypeError, ValueError):
+                    api_response.set_message(field + " must be a positive integer")
+                    return api_response.return_bad_request()
         root = dbi.session.query(TraceabilityRootModel).filter(
             TraceabilityRootModel.id == args.get("root-id"),
             TraceabilityRootModel.api_id == api.id,
@@ -13160,6 +13262,13 @@ class TraceabilitySnippets(Resource):
     def post(self, api: ApiModel = None, user: UserModel = None,
              dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
+        for field in ("root-id", "snippet-id"):
+            if field in data:
+                try:
+                    traceability_integer(data[field], 1)
+                except (TypeError, ValueError):
+                    api_response.set_message(field + " must be a positive integer")
+                    return api_response.return_bad_request()
         root = dbi.session.query(TraceabilityRootModel).filter(
             TraceabilityRootModel.id == data.get("root-id"),
             TraceabilityRootModel.api_id == api.id,
@@ -13189,6 +13298,13 @@ class TraceabilitySnippets(Resource):
     def put(self, api: ApiModel = None, user: UserModel = None,
             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
+        for field in ("root-id", "snippet-id"):
+            if field in data:
+                try:
+                    traceability_integer(data[field], 1)
+                except (TypeError, ValueError):
+                    api_response.set_message(field + " must be a positive integer")
+                    return api_response.return_bad_request()
         snippet = dbi.session.query(TraceabilitySnippetModel).filter(
             TraceabilitySnippetModel.id == data.get("snippet-id"),
             TraceabilitySnippetModel.api_id == api.id,
@@ -13224,6 +13340,13 @@ class TraceabilitySnippets(Resource):
     def delete(self, api: ApiModel = None, user: UserModel = None,
                dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
         data = request.get_json(force=True) or {}
+        for field in ("root-id", "snippet-id"):
+            if field in data:
+                try:
+                    traceability_integer(data[field], 1)
+                except (TypeError, ValueError):
+                    api_response.set_message(field + " must be a positive integer")
+                    return api_response.return_bad_request()
         snippet = dbi.session.query(TraceabilitySnippetModel).filter(
             TraceabilitySnippetModel.id == data.get("snippet-id"),
             TraceabilitySnippetModel.api_id == api.id,

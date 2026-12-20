@@ -875,7 +875,9 @@ class SPDXManager:
             item = root_data.get("work_item") or {}
             source = item.get("url", "") if root.work_item_type == "document" else ""
             text = get_api_specification(source) if source else None
-            root_data["text_load_status"] = "loaded" if text is not None else "unavailable" if source else "not_applicable"
+            root_data["text_load_status"] = (
+                "loaded" if text is not None else "unavailable" if source else "not_applicable"
+            )
             root_data["content"] = text
             root_file = SPDXFile(
                 spdx_id=f"spdx:file:basil:api:{api.id}:root:{root.id}",
