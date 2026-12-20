@@ -129,6 +129,7 @@ export const MappingTestSpecificationModal: React.FunctionComponent<MappingTestS
             <TabContentBody hasPadding>
               <TestSpecificationForm
                 api={api}
+                rootId={rootId}
                 formAction={modalAction}
                 formData={modalFormData}
                 formVerb={modalVerb}
