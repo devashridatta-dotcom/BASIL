@@ -8,7 +8,7 @@ from db.models.api_sw_requirement import ApiSwRequirementModel, ApiSwRequirement
 from db.models.sw_requirement import SwRequirementModel
 from db.models.traceability_snippet import TraceabilitySnippetHistoryModel, TraceabilitySnippetModel
 from db.models.user import UserModel
-from api.api import get_root_traceability_sections
+from api import get_root_traceability_sections
 
 
 def _auth(user_authentication):

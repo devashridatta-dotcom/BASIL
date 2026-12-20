@@ -39,8 +39,7 @@ export const SectionForm: React.FunctionComponent<SectionFormProps> = ({
       setRawSpecification(api?.raw_specification || '')
       return
     }
-    let url = Constants.API_BASE_URL + '/mapping/roots/specification?api-id=' +
-      api.id + '&root-id=' + rootId
+    let url = Constants.API_BASE_URL + '/mapping/roots/specification?api-id=' + api.id + '&root-id=' + rootId
     if (auth.isLogged()) {
       url += '&user-id=' + auth.userId + '&token=' + auth.token
     }

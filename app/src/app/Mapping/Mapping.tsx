@@ -14,8 +14,8 @@ const Mapping: React.FunctionComponent = () => {
   const [mappingViewSelectValueOld, setMappingViewSelectValueOld] = React.useState('')
   const [num, setNum] = React.useState(0)
   const [apiData, setApiData] = React.useState(null)
-  const [mappingData, setMappingData] = React.useState([])
-  const [unmappingData, setUnmappingData] = React.useState([])
+  const [mappingData, setMappingData] = React.useState<any[]>([])
+  const [unmappingData, setUnmappingData] = React.useState<any[]>([])
   const [dynamicViewData, setDynamicViewData] = React.useState(null)
   const [traceabilityRoots, setTraceabilityRoots] = React.useState<any[]>([])
   const [selectedRootId, setSelectedRootId] = React.useState<string>('')
@@ -47,7 +47,6 @@ const Mapping: React.FunctionComponent = () => {
     url += '?api-id=' + api_id
 
     let rootUrl = Constants.API_BASE_URL + '/mapping/root/specifications?api-id=' + api_id
-    if (selectedRootId) rootUrl += '&root-id=' + encodeURIComponent(selectedRootId)
     if (auth.isLogged()) {
       url += '&user-id=' + auth.userId + '&token=' + auth.token
       rootUrl += '&user-id=' + auth.userId + '&token=' + auth.token
@@ -89,14 +88,17 @@ const Mapping: React.FunctionComponent = () => {
     fetch(rootUrl)
       .then((res) => res.json())
       .then((data) => {
-        const hasConfiguredRoots = Array.isArray(data.roots) &&
-          data.roots.some((root) => root.id !== 0)
+        const hasConfiguredRoots = Array.isArray(data.roots) && data.roots.some((root) => root.id !== 0)
         if (!hasConfiguredRoots) {
           loadLegacyMapping()
           return
         }
-        const sections = Object.values(data.sections || {}).flat()
-        const unmapped = Object.values(data.unmapped || {}).flat()
+        const sections = selectedRootId
+          ? data.sections?.[selectedRootId] || []
+          : Object.values(data.sections || {}).flat()
+        const unmapped = selectedRootId
+          ? data.unmapped?.[selectedRootId] || []
+          : Object.values(data.unmapped || {}).flat()
         setDynamicViewData(null)
         setMappingData(sections)
         setUnmappingData(unmapped)
@@ -175,6 +177,7 @@ const Mapping: React.FunctionComponent = () => {
   }, [selectedRootId])
 
   React.useEffect(() => {
+    if (traceabilityRoots.length > 0) return
     if (mappingData == null) {
       return
     }

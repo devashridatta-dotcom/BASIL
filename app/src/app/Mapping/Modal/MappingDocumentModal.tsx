@@ -137,7 +137,7 @@ export const MappingDocumentModal: React.FunctionComponent<MappingModalProps> = 
                 modalSection={modalSection}
                 setModalOffset={setModalOffset}
                 setModalSection={setModalSection}
-              rootId={rootId}
+                rootId={rootId}
               />
             </TabContentBody>
           </TabContent>

@@ -173,7 +173,7 @@ export const MappingTestCaseModal: React.FunctionComponent<MappingTestCaseModalP
                 modalSection={modalSection}
                 setModalOffset={setModalOffset}
                 setModalSection={setModalSection}
-              rootId={rootId}
+                rootId={rootId}
               />
             </TabContentBody>
           </TabContent>

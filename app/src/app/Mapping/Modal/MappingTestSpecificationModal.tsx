@@ -158,7 +158,7 @@ export const MappingTestSpecificationModal: React.FunctionComponent<MappingTestS
                 modalSection={modalSection}
                 setModalOffset={setModalOffset}
                 setModalSection={setModalSection}
-              rootId={rootId}
+                rootId={rootId}
               />
             </TabContentBody>
           </TabContent>

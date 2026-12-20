@@ -648,33 +648,50 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
               {auth.isLogged() && (
                 <>
                   <FlexItem>
-                    <Button variant='secondary' id='btn-manage-traceability-roots'
-                      onClick={() => setManageRootsOpen(true)}>Manage Roots</Button>
+                    <Button variant='secondary' id='btn-manage-traceability-roots' onClick={() => setManageRootsOpen(true)}>
+                      Manage Roots
+                    </Button>
                   </FlexItem>
                   <FlexItem>
-                    <FormSelect id='select-active-traceability-root' value={selectedRootId}
+                    <FormSelect
+                      id='select-active-traceability-root'
+                      value={selectedRootId}
                       onChange={(_event, value) => setSelectedRootId(value)}
-                      aria-label='Active traceability root'>
+                      aria-label='Active traceability root'
+                    >
                       {traceabilityRoots.map((root) => (
-                        <FormSelectOption key={root.id} value={String(root.id)}
-                          label={`${root.work_item_type} #${root.work_item_id} · ${root.version_mode}`} />
+                        <FormSelectOption
+                          key={root.id}
+                          value={String(root.id)}
+                          label={`${root.work_item_type} #${root.work_item_id} · ${root.version_mode}`}
+                        />
                       ))}
                     </FormSelect>
                   </FlexItem>
                   <FlexItem>
-                    <Button variant='secondary' id='btn-safety-assertions'
-                      onClick={() => setSafetyAssertionManagerOpen(true)}>Safety Assertions</Button>
+                    <Button variant='secondary' id='btn-safety-assertions' onClick={() => setSafetyAssertionManagerOpen(true)}>
+                      Safety Assertions
+                    </Button>
                   </FlexItem>
                 </>
               )}
             </Flex>
           </CardBody>
         </Card>
-        <SafetyAssertionManager isOpen={safetyAssertionManagerOpen}
-          onClose={() => { setSafetyAssertionManagerOpen(false); loadMappingData(Constants.force_reload) }} />
-        <ManageRootsModal api={api} isOpen={manageRootsOpen}
-          onClose={() => setManageRootsOpen(false)} loadMappingData={loadMappingData}
-          onRootsChanged={refreshRoots} />
+        <SafetyAssertionManager
+          isOpen={safetyAssertionManagerOpen}
+          onClose={() => {
+            setSafetyAssertionManagerOpen(false)
+            loadMappingData(Constants.force_reload)
+          }}
+        />
+        <ManageRootsModal
+          api={api}
+          isOpen={manageRootsOpen}
+          onClose={() => setManageRootsOpen(false)}
+          loadMappingData={loadMappingData}
+          onRootsChanged={refreshRoots}
+        />
         <Card>
           <CardBody>
             <Flex>
@@ -738,7 +755,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
           mappingData={mappingData}
           unmappingData={unmappingData}
           api={api}
-              safetyAssertionWorkItems={safetyAssertionWorkItems}
+          safetyAssertionWorkItems={safetyAssertionWorkItems}
           srModalShowState={srModalShowState}
           setDocModalInfo={setDocModalInfo}
           setTsModalInfo={setTsModalInfo}

@@ -1,7 +1,21 @@
 import * as React from 'react'
 import {
-  Alert, Button, CodeBlock, CodeBlockCode, Form, FormGroup, FormSelect, FormSelectOption,
-  Flex, FlexItem, Label, Modal, ModalVariant, TextArea, TextInput, Title
+  Alert,
+  Button,
+  CodeBlock,
+  CodeBlockCode,
+  Form,
+  FormGroup,
+  FormSelect,
+  FormSelectOption,
+  Flex,
+  FlexItem,
+  Label,
+  Modal,
+  ModalVariant,
+  TextArea,
+  TextInput,
+  Title
 } from '@patternfly/react-core'
 import { useAuth } from '@app/User/AuthProvider'
 import * as Constants from '@app/Constants/constants'
@@ -137,7 +151,8 @@ export const ManageRootsModal: React.FunctionComponent<{
   const deleteSnippet = async (snippet: any) => {
     try {
       await request('/mapping/roots/snippets', 'DELETE', {
-        'api-id': api.id, 'snippet-id': snippet.id
+        'api-id': api.id,
+        'snippet-id': snippet.id
       })
       setMessage('Snippet removed.')
       setIsError(false)
@@ -191,7 +206,7 @@ export const ManageRootsModal: React.FunctionComponent<{
       await request('/mapping/roots', 'PUT', {
         'api-id': api.id,
         'root-id': root.id,
-        'work-item-version': rootVersions[root.id] ?? (root.work_item_version ?? 'latest')
+        'work-item-version': rootVersions[root.id] ?? root.work_item_version ?? 'latest'
       })
       setMessage('Root revision setting updated.')
       setIsError(false)
@@ -221,10 +236,16 @@ export const ManageRootsModal: React.FunctionComponent<{
   const loadRevisions = async () => {
     try {
       const data = await request(
-        '/work-items/history?api-id=' + api.id + '&work_item_type=' +
-        encodeURIComponent(workItemType) + '&id=' + encodeURIComponent(workItemId) + '&' + authQuery
+        '/work-items/history?api-id=' +
+          api.id +
+          '&work_item_type=' +
+          encodeURIComponent(workItemType) +
+          '&id=' +
+          encodeURIComponent(workItemId) +
+          '&' +
+          authQuery
       )
-      setMessage('Available revisions: ' + (Array.isArray(data) ? data.map(x => x.version).join(', ') : 'none'))
+      setMessage('Available revisions: ' + (Array.isArray(data) ? data.map((x) => x.version).join(', ') : 'none'))
       setIsError(false)
     } catch (e) {
       setIsError(true)
@@ -235,15 +256,15 @@ export const ManageRootsModal: React.FunctionComponent<{
   if (!auth.isLogged()) return null
 
   return (
-    <Modal variant={ModalVariant.large} title='Manage Traceability Roots'
-      isOpen={isOpen} onClose={onClose}>
-      <Title headingLevel='h3' size='lg'>Add a root work item</Title>
+    <Modal variant={ModalVariant.large} title='Manage Traceability Roots' isOpen={isOpen} onClose={onClose}>
+      <Title headingLevel='h3' size='lg'>
+        Add a root work item
+      </Title>
       <Form>
         <Flex alignItems={{ default: 'alignItemsFlexEnd' }} flexWrap={{ default: 'wrap' }}>
           <FlexItem>
             <FormGroup label='Work-item type' fieldId='traceability-root-type'>
-              <FormSelect id='traceability-root-type' value={workItemType}
-                onChange={(_event, value) => setWorkItemType(value)}>
+              <FormSelect id='traceability-root-type' value={workItemType} onChange={(_event, value) => setWorkItemType(value)}>
                 <FormSelectOption value='document' label='Document' />
                 <FormSelectOption value='sw-requirement' label='Software requirement' />
                 <FormSelectOption value='test-specification' label='Test specification' />
@@ -254,29 +275,29 @@ export const ManageRootsModal: React.FunctionComponent<{
           </FlexItem>
           <FlexItem>
             <FormGroup label='Existing work-item ID' fieldId='traceability-root-id'>
-              <TextInput id='traceability-root-id' value={workItemId}
-                onChange={(_event, value) => setWorkItemId(value)} />
+              <TextInput id='traceability-root-id' value={workItemId} onChange={(_event, value) => setWorkItemId(value)} />
             </FormGroup>
           </FlexItem>
           <FlexItem>
             <FormGroup label='Revision (latest or number)' fieldId='traceability-root-version'>
-              <TextInput id='traceability-root-version' value={workItemVersion}
-                onChange={(_event, value) => setWorkItemVersion(value)} />
+              <TextInput id='traceability-root-version' value={workItemVersion} onChange={(_event, value) => setWorkItemVersion(value)} />
             </FormGroup>
           </FlexItem>
           <FlexItem>
             <FormGroup label='Order' fieldId='traceability-root-order'>
-              <TextInput id='traceability-root-order' value={orderIndex}
-                onChange={(_event, value) => setOrderIndex(value)} />
+              <TextInput id='traceability-root-order' value={orderIndex} onChange={(_event, value) => setOrderIndex(value)} />
             </FormGroup>
           </FlexItem>
           <FlexItem>
-            <Button variant='secondary' onClick={loadRevisions}
-              isDisabled={!workItemId.trim()}>List revisions</Button>
+            <Button variant='secondary' onClick={loadRevisions} isDisabled={!workItemId.trim()}>
+              List revisions
+            </Button>
           </FlexItem>
           <FlexItem>
-            <Button onClick={addRoot}
-              isDisabled={!workItemId.trim() && !(workItemType === 'document' && documentTitle.trim() && documentUrl.trim())}>
+            <Button
+              onClick={addRoot}
+              isDisabled={!workItemId.trim() && !(workItemType === 'document' && documentTitle.trim() && documentUrl.trim())}
+            >
               Add root
             </Button>
           </FlexItem>
@@ -285,68 +306,89 @@ export const ManageRootsModal: React.FunctionComponent<{
           <Flex>
             <FlexItem flex={{ default: 'flex_1' }}>
               <FormGroup label='New document title' fieldId='traceability-document-title'>
-                <TextInput id='traceability-document-title' value={documentTitle}
-                  onChange={(_event, value) => setDocumentTitle(value)} />
+                <TextInput id='traceability-document-title' value={documentTitle} onChange={(_event, value) => setDocumentTitle(value)} />
               </FormGroup>
             </FlexItem>
             <FlexItem flex={{ default: 'flex_2' }}>
               <FormGroup label='Document URL or uploaded-file path' fieldId='traceability-document-url'>
-                <TextInput id='traceability-document-url' value={documentUrl}
-                  onChange={(_event, value) => setDocumentUrl(value)} />
+                <TextInput id='traceability-document-url' value={documentUrl} onChange={(_event, value) => setDocumentUrl(value)} />
               </FormGroup>
             </FlexItem>
           </Flex>
         )}
       </Form>
       {message && <Alert isInline variant={isError ? 'danger' : 'success'} title={message} />}
-      <Title headingLevel='h3' size='lg'>Configured roots</Title>
+      <Title headingLevel='h3' size='lg'>
+        Configured roots
+      </Title>
       {loading && <p>Loading roots…</p>}
       {!loading && roots.length === 0 && <p>No traceability roots have been configured.</p>}
-      {roots.map(root => (
+      {roots.map((root) => (
         <div key={root.id} className='pf-v5-u-py-md pf-v5-u-border-bottom'>
           <Flex alignItems={{ default: 'alignItemsCenter' }}>
             <FlexItem flex={{ default: 'flex_1' }}>
-              <strong>#{root.id} · {root.work_item_type} #{root.work_item_id}</strong>
-              <p>{root.available ? (root.work_item?.title || root.work_item?.description || '') : 'Referenced work item or revision is unavailable.'}</p>
-              <small>Current selection: {root.version_mode === 'latest' ? 'Latest revision' : 'Pinned revision ' + root.work_item_version}</small>
+              <strong>
+                #{root.id} · {root.work_item_type} #{root.work_item_id}
+              </strong>
+              <p>
+                {root.available
+                  ? root.work_item?.title || root.work_item?.description || ''
+                  : 'Referenced work item or revision is unavailable.'}
+              </p>
+              <small>
+                Current selection: {root.version_mode === 'latest' ? 'Latest revision' : 'Pinned revision ' + root.work_item_version}
+              </small>
             </FlexItem>
             <FlexItem>
-              <TextInput aria-label={'Revision for root ' + root.id}
-                value={rootVersions[root.id] ?? (root.work_item_version ?? 'latest')}
-                onChange={(_event, value) => setRootVersions(prev => ({ ...prev, [root.id]: value }))} />
+              <TextInput
+                aria-label={'Revision for root ' + root.id}
+                value={rootVersions[root.id] ?? root.work_item_version ?? 'latest'}
+                onChange={(_event, value) => setRootVersions((prev) => ({ ...prev, [root.id]: value }))}
+              />
             </FlexItem>
             <FlexItem>
-              <Button size='sm' variant='secondary' onClick={() => saveRoot(root)}>Save revision</Button>
+              <Button size='sm' variant='secondary' onClick={() => saveRoot(root)}>
+                Save revision
+              </Button>
             </FlexItem>
             {root.work_item_type === 'document' && (
               <FlexItem>
-                <Button size='sm' variant='secondary' onClick={() => openSnippets(root)}>Manage snippets</Button>
+                <Button size='sm' variant='secondary' onClick={() => openSnippets(root)}>
+                  Manage snippets
+                </Button>
               </FlexItem>
             )}
             <FlexItem>
-              <Button size='sm' variant='danger' onClick={() => removeRoot(root)}>Remove</Button>
+              <Button size='sm' variant='danger' onClick={() => removeRoot(root)}>
+                Remove
+              </Button>
             </FlexItem>
           </Flex>
         </div>
       ))}
       {snippetRoot && (
         <div className='pf-v5-u-mt-lg'>
-          <Title headingLevel='h3' size='lg'>Document snippets · root #{snippetRoot.id}</Title>
+          <Title headingLevel='h3' size='lg'>
+            Document snippets · root #{snippetRoot.id}
+          </Title>
           <p>Select text below to define a persistent section boundary.</p>
           <CodeBlock className='code-fixed-height'>
             <CodeBlockCode>
-              <div id='traceability-root-snippet-specification' data-offset={snippetOffset}
-                onMouseUp={captureSnippetSelection}>{snippetSpecification}</div>
+              <div id='traceability-root-snippet-specification' data-offset={snippetOffset} onMouseUp={captureSnippetSelection}>
+                {snippetSpecification}
+              </div>
             </CodeBlockCode>
           </CodeBlock>
           <Form>
             <FormGroup label='Snippet text' fieldId='traceability-root-snippet-text'>
-              <TextArea id='traceability-root-snippet-text' value={snippetSection}
-                onChange={(_event, value) => setSnippetSection(value)} />
+              <TextArea id='traceability-root-snippet-text' value={snippetSection} onChange={(_event, value) => setSnippetSection(value)} />
             </FormGroup>
             <FormGroup label='Offset' fieldId='traceability-root-snippet-offset'>
-              <TextInput id='traceability-root-snippet-offset' value={snippetOffset}
-                onChange={(_event, value) => setSnippetOffset(value)} />
+              <TextInput
+                id='traceability-root-snippet-offset'
+                value={snippetOffset}
+                onChange={(_event, value) => setSnippetOffset(value)}
+              />
             </FormGroup>
             <Flex>
               <FlexItem>
@@ -354,25 +396,54 @@ export const ManageRootsModal: React.FunctionComponent<{
                   {editingSnippetId === null ? 'Add snippet' : 'Save snippet'}
                 </Button>
               </FlexItem>
-              <FlexItem><Button variant='link' onClick={() => { setEditingSnippetId(null); setSnippetSection(''); setSnippetOffset('0') }}>Clear</Button></FlexItem>
-              <FlexItem><Button variant='link' onClick={() => setSnippetRoot(null)}>Close snippets</Button></FlexItem>
+              <FlexItem>
+                <Button
+                  variant='link'
+                  onClick={() => {
+                    setEditingSnippetId(null)
+                    setSnippetSection('')
+                    setSnippetOffset('0')
+                  }}
+                >
+                  Clear
+                </Button>
+              </FlexItem>
+              <FlexItem>
+                <Button variant='link' onClick={() => setSnippetRoot(null)}>
+                  Close snippets
+                </Button>
+              </FlexItem>
             </Flex>
           </Form>
           {rootSnippets.map((snippet: any) => (
             <Flex key={snippet.id} alignItems={{ default: 'alignItemsCenter' }}>
               <FlexItem flex={{ default: 'flex_1' }}>
-                <p>#{snippet.id} · offset {snippet.offset} · revision {snippet.version}</p>
+                <p>
+                  #{snippet.id} · offset {snippet.offset} · revision {snippet.version}
+                </p>
                 <p>{snippet.section}</p>
                 {snippet.match ? <Label color='green'>Current</Label> : <Label color='red'>Stale document text</Label>}
               </FlexItem>
-              <FlexItem><Button size='sm' variant='secondary' onClick={() => editSnippet(snippet)}>Edit</Button></FlexItem>
-              <FlexItem><Button size='sm' variant='danger' onClick={() => deleteSnippet(snippet)}>Delete</Button></FlexItem>
+              <FlexItem>
+                <Button size='sm' variant='secondary' onClick={() => editSnippet(snippet)}>
+                  Edit
+                </Button>
+              </FlexItem>
+              <FlexItem>
+                <Button size='sm' variant='danger' onClick={() => deleteSnippet(snippet)}>
+                  Delete
+                </Button>
+              </FlexItem>
             </Flex>
           ))}
         </div>
       )}
       <Flex justifyContent={{ default: 'justifyContentFlexEnd' }}>
-        <FlexItem><Button variant='primary' onClick={onClose}>Close</Button></FlexItem>
+        <FlexItem>
+          <Button variant='primary' onClick={onClose}>
+            Close
+          </Button>
+        </FlexItem>
       </Flex>
     </Modal>
   )
