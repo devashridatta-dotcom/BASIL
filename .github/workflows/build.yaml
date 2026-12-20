@@ -223,6 +223,10 @@ jobs:
 
   build_and_test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     steps:
 
       - name: Checkout
@@ -294,24 +298,30 @@ jobs:
           curl -vf http://localhost:$BASIL_APP_PORT
 
       - name: Set up Python
+        if: matrix.shard == 0
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
       - name: Install python dependencies
+        if: matrix.shard == 0
         run: |
           pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: API unit testing
+        if: matrix.shard == 0
+        timeout-minutes: 10
         run: |
           pytest -v ./api/test --cov=api --cov-branch --cov-report=term --cov-report=html
 
       - name: Create tarball of coverage report
+        if: matrix.shard == 0
         run: |
           tar -czf api-htmlcov.tar.gz htmlcov
 
       - name: Upload coverage report artifact
+        if: matrix.shard == 0
         uses: actions/upload-artifact@v4
         with:
           name: api-coverage-html-report
@@ -338,14 +348,30 @@ jobs:
           npm install --no-save cypress-fail-fast@8.2.0
         working-directory: ./app
 
+      - name: Select browser specifications for this isolated environment
+        id: browser_specs
+        working-directory: ./app
+        env:
+          BROWSER_SHARD: ${{ matrix.shard }}
+        run: |
+          node <<'JS'
+          const fs = require('fs')
+          const shard = Number(process.env.BROWSER_SHARD)
+          const files = fs.readdirSync('cypress/e2e').filter(name => name.endsWith('.cy.js')).sort()
+          const specs = files.filter((name, index) => index % 4 === shard).map(name => 'cypress/e2e/' + name)
+          if (!specs.length) throw new Error('No Cypress specifications assigned')
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'specs=' + specs.join(',') + '\n')
+          console.log(specs.join('\n'))
+          JS
+
       - name: Cypress E2E Testing Chrome
         uses: cypress-io/github-action@v6
         with:
           install: false
           browser: chrome
           working-directory: ./app
-          spec: 'cypress/**/*.cy.js'
-          command: npx cypress run --browser chrome --spec cypress/**/*.cy.js --env failFast=true
+          spec: '${{ steps.browser_specs.outputs.specs }}'
+          command: npx cypress run --browser chrome --spec "${{ steps.browser_specs.outputs.specs }}" --env failFast=true
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
 
@@ -353,7 +379,7 @@ jobs:
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: cypress-screenshots
+          name: cypress-screenshots-${{ matrix.shard }}
           path: |
             app/cypress/screenshots
             api/user-files
@@ -384,12 +410,12 @@ jobs:
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: tmt-logs
+          name: tmt-logs-${{ matrix.shard }}
           path: tmt-logs.tar.gz
 
       - name: Upload Podman logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: podman-logs
+          name: podman-logs-${{ matrix.shard }}
           path: podman-logs/
