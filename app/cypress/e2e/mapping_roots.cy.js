@@ -13,6 +13,7 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
     let specification
     let requirementId
     let requirementRootId
+    cy.viewport(1440, 900)
     cy.login_admin()
     cy.get('#btn-add-sw-component').click()
     cy.fill_form_api('0', 'add', component, true, false)
@@ -36,17 +37,26 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
         roots.push(response.body.id)
         cy.contains('strong', '#' + response.body.id + ' ·').closest('.pf-v5-u-py-md')
           .contains('button', 'Manage snippets').click()
+        cy.contains('h3', 'Document snippets · root #' + response.body.id).should('exist')
       })
       cy.get('#traceability-root-snippet-specification').invoke('text').then((text) => {
         expect(text.length).to.be.greaterThan(100)
         specification = text
         const offset = index === 0 ? 0 : 25
-        cy.get('#traceability-root-snippet-text').type(text.slice(offset, offset + 20), { parseSpecialCharSequences: false })
+        cy.get('#traceability-root-snippet-text').clear()
+          .type(text.slice(offset, offset + 20), { parseSpecialCharSequences: false })
+          .should('have.value', text.slice(offset, offset + 20))
         cy.get('#traceability-root-snippet-offset').clear().type(String(offset))
       })
       cy.intercept('POST', '**/mapping/roots/snippets').as('createIndependentSnippet')
       cy.contains('button', 'Add snippet').click()
-      cy.wait('@createIndependentSnippet').its('response.statusCode').should('eq', 201)
+      cy.wait('@createIndependentSnippet').then(({ request, response }) => {
+        expect(response.statusCode, JSON.stringify({
+          root: request.body['root-id'], section: request.body.section,
+          offset: request.body.offset, result: response.body
+        })).to.eq(201)
+        cy.contains('p', '#' + response.body.id + ' · offset ' + response.body.offset).should('exist')
+      })
       cy.contains('button', 'Close snippets').click()
     }
     cy.then(() => {
@@ -61,7 +71,8 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
     cy.contains('button', 'Mapping Section').click()
     cy.then(() => cy.get('#input-mapping-section').should('have.value', specification.slice(0, 20)))
     cy.get('#input-mapping-offset').should('have.value', '0')
-    cy.get('[aria-label="Close"]').last().click()
+    cy.get('[aria-label="mapping sw requirement modal"]').find('button[aria-label="Close"]').click()
+    cy.get('[aria-label="mapping sw requirement modal"]').should('not.exist')
     cy.window().then((window) => cy.request({
       method: 'POST', url: constants.api_base_url + '/mapping/api/sw-requirements',
       body: {
@@ -74,7 +85,7 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
       expect(response.body.version).to.eq('1.1')
       requirementId = response.body.sw_requirement.id
     })
-    cy.get('#btn-manage-traceability-roots').click()
+    cy.get('#btn-manage-traceability-roots').scrollIntoView().click({ scrollBehavior: 'center' })
     cy.get('#traceability-root-type').select('sw-requirement')
     cy.get('#traceability-root-search').type(title)
     cy.get('#traceability-root-id').contains('option', title).should('exist')

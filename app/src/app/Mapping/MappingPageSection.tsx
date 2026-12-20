@@ -580,10 +580,10 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
 
   return (
     <React.Fragment>
-      <PageSection isFilled>
+      <PageSection isFilled style={{ minWidth: 0 }}>
         <Card>
           <CardBody>
-            <Flex>
+            <Flex flexWrap={{ default: 'wrap' }}>
               <Flex>
                 <FlexItem>
                   <Title headingLevel='h1'>Mapping</Title>
@@ -593,7 +593,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
                 </FlexItem>
               </Flex>
               {auth.isLogged() ? (
-                <Flex align={{ default: 'alignRight' }}>
+                <Flex align={{ default: 'alignRight' }} flexWrap={{ default: 'wrap' }}>
                   {Constants.hasReadPermission(api) ? (
                     <>
                       <FlexItem>
@@ -687,7 +687,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
                       Manage Roots
                     </Button>
                   </FlexItem>
-                  <FlexItem>
+                  <FlexItem style={{ minWidth: 0, maxWidth: '100%', width: '28rem' }}>
                     <FormSelect
                       id='select-active-traceability-root'
                       value={selectedRootId}

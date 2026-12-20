@@ -23,8 +23,7 @@ async function main() {
   console.log('Assigned browser specifications:', assigned)
   const results = await cypress.run({
     browser: 'chrome',
-    spec: assigned.join(','),
-    env: { FAIL_FAST_ENABLED: false }
+    spec: assigned.join(',')
   })
   const runs = Array.isArray(results.runs) ? results.runs : []
   const expected = new Set(assigned.map(filename => path.resolve(filename)))

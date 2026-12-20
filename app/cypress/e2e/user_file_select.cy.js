@@ -9,13 +9,12 @@ const YAML_FILE = 'kernel_requirements_' + UNIQUE + '.yaml'
 const TEXT_FILE = 'other_' + UNIQUE + '.txt'
 const SUB_FOLDER = 'kernel_folder_' + UNIQUE
 
-// The searchable user file picker, as used for the specification file of a
-// software component. The same component serves every form that picks a user
-// file.
+// The searchable user file picker as used for an uploaded document root.
+// The same component serves every form that picks a user file.
 const PICKER = '#traceability-document-file[data-value]'
 const LISTBOX = '#traceability-document-file-listbox'
 
-describe('User file picker', { testIsolation: false }, () => {
+describe('User file picker', { testIsolation: false, viewportWidth: 1440, viewportHeight: 900 }, () => {
   before(() => {
     cy.login_admin()
   })
@@ -185,6 +184,20 @@ describe('User file picker', { testIsolation: false }, () => {
     cy.get(PICKER)
       .invoke('attr', 'data-value')
       .should('match', new RegExp(YAML_FILE + '$'))
+  })
+
+  it('Creates a document root from the selected uploaded file', () => {
+    cy.get('#traceability-document-title').type('Uploaded railway source ' + UNIQUE)
+    cy.intercept('POST', '**/mapping/roots').as('createUploadedFileRoot')
+    cy.contains('button', 'Add root').click()
+    cy.wait('@createUploadedFileRoot').then(({ response }) => {
+      expect(response.statusCode).to.eq(201)
+      expect(response.body.work_item.url).to.match(new RegExp(YAML_FILE + '$'))
+      cy.contains('strong', '#' + response.body.id + ' ·').closest('.pf-v5-u-py-md')
+        .contains('button', 'Manage snippets').click()
+    })
+    cy.get('#traceability-root-snippet-specification').should('have.text', 'x')
+    cy.contains('button', 'Close snippets').click()
   })
 
   it('Delete the test folder', () => {

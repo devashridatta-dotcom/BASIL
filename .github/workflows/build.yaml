@@ -275,7 +275,6 @@ jobs:
           browser: chrome
           working-directory: ./app
           spec: 'cypress/e2e/login.cy.js,cypress/e2e/phase1_railway.cy.js,cypress/e2e/specification_permissions.cy.js,cypress/e2e/mapping_roots.cy.js'
-          env: 'FAIL_FAST_ENABLED=false'
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
 
