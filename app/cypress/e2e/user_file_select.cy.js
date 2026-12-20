@@ -14,7 +14,7 @@ const SUB_FOLDER = 'kernel_folder_' + UNIQUE
 const PICKER = '#traceability-document-file[data-value]'
 const LISTBOX = '#traceability-document-file-listbox'
 
-describe('User file picker', { testIsolation: false }, () => {
+describe('User file picker', { testIsolation: false, viewportWidth: 1440, viewportHeight: 900 }, () => {
   before(() => {
     cy.login_admin()
   })

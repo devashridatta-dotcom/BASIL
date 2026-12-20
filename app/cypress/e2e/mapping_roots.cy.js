@@ -13,6 +13,7 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
     let specification
     let requirementId
     let requirementRootId
+    cy.viewport(1440, 900)
     cy.login_admin()
     cy.get('#btn-add-sw-component').click()
     cy.fill_form_api('0', 'add', component, true, false)
