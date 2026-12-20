@@ -12893,6 +12893,18 @@ class TraceabilityRootSpecification(Resource):
         return api_response.return_ok()
 
 
+def is_valid_traceability_snippet(root, db_session, section, offset):
+    if not isinstance(section, str) or not section.strip() or offset < 0:
+        return False
+    item = root.resolve_work_item(db_session)
+    if item is None:
+        return False
+    specification = get_api_specification(item.get("url", ""))
+    if specification is None:
+        return False
+    return specification[offset:offset + len(section)] == section
+
+
 class TraceabilitySnippets(Resource):
     route = "/mapping/roots/snippets"
 
@@ -12929,11 +12941,14 @@ class TraceabilitySnippets(Resource):
         section = data.get("section")
         try:
             offset = int(data.get("offset"))
-            if not isinstance(section, str) or offset < 0:
+            if not isinstance(section, str) or not section.strip() or offset < 0:
                 raise ValueError()
         except (TypeError, ValueError):
-            api_response.set_message("section and a non-negative offset are required")
+            api_response.set_message("A non-empty section and a non-negative offset are required")
             return api_response.return_bad_request()
+        if not is_valid_traceability_snippet(root, dbi.session, section, offset):
+            api_response.set_message("The snippet section does not match the selected document revision")
+            return api_response.return_conflict()
         snippet = TraceabilitySnippetModel(api.id, root.id, section, offset, user)
         dbi.session.add(snippet)
         dbi.session.commit()
@@ -12951,19 +12966,23 @@ class TraceabilitySnippets(Resource):
         ).first()
         if snippet is None:
             return api_response.return_not_found()
-        if "section" in data:
-            if not isinstance(data["section"], str):
-                api_response.set_message("section must be text")
-                return api_response.return_bad_request()
-            snippet.section = data["section"]
-        if "offset" in data:
-            try:
-                snippet.offset = int(data["offset"])
-                if snippet.offset < 0:
-                    raise ValueError()
-            except (TypeError, ValueError):
-                api_response.set_message("offset must be a non-negative integer")
-                return api_response.return_bad_request()
+        next_section = data.get("section", snippet.section)
+        try:
+            next_offset = int(data.get("offset", snippet.offset))
+            if not isinstance(next_section, str) or not next_section.strip() or next_offset < 0:
+                raise ValueError()
+        except (TypeError, ValueError):
+            api_response.set_message("A non-empty section and a non-negative offset are required")
+            return api_response.return_bad_request()
+        root = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.id == snippet.root_id,
+            TraceabilityRootModel.api_id == api.id,
+        ).first()
+        if root is None or not is_valid_traceability_snippet(root, dbi.session, next_section, next_offset):
+            api_response.set_message("The snippet section does not match the selected document revision")
+            return api_response.return_conflict()
+        snippet.section = next_section
+        snippet.offset = next_offset
         snippet.edited_by = user
         snippet.edited_by_id = user.id
         snippet.updated_at = datetime.datetime.now()
