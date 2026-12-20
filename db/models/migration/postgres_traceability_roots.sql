@@ -86,7 +86,7 @@ ALTER TABLE document_mapping_api_history
 
 -- Existing installations may already have root_id without its FK. Repair that
 -- case as well as fresh installations; ADD COLUMN IF NOT EXISTS alone is not enough.
-DO $
+DO $$
 DECLARE
     mapping_table TEXT;
     root_column SMALLINT;
@@ -114,7 +114,7 @@ BEGIN
             );
         END IF;
     END LOOP;
-END $;
+END $$;
 
 -- Backfill one document root for each legacy API reference document.
 -- The document text remains externally hosted; this preserves the existing URL
