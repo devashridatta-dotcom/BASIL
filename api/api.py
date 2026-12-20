@@ -12947,6 +12947,34 @@ class SafetyAssertions(Resource):
         return api_response.return_ok()
 
 
+class SafetyAssertionHistory(Resource):
+    route = "/safety-assertions/<int:assertion_id>/history"
+
+    @api_response_decorator
+    def get(self, assertion_id: int, api_response: ApiResponse = None):
+        args = get_query_string_args(request.args)
+        dbi = get_db()
+        user = get_active_user_from_request(args, dbi.session)
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        assertion = dbi.session.query(SafetyAssertionModel).filter(
+            SafetyAssertionModel.id == assertion_id
+        ).first()
+        if assertion is None:
+            return api_response.return_not_found()
+        rows = dbi.session.query(SafetyAssertionHistoryModel).filter(
+            SafetyAssertionHistoryModel.assertion_id == assertion_id
+        ).order_by(SafetyAssertionHistoryModel.version.desc()).all()
+        api_response.set_data([{
+            "version": row.version,
+            "classification": row.classification,
+            "rationale": row.rationale,
+            "created_by": row.created_by.username,
+            "created_at": row.created_at.strftime("%Y-%m-%d %H:%M"),
+        } for row in rows])
+        return api_response.return_ok()
+
+
 class SafetyAssertionWorkItems(Resource):
     route = "/safety-assertions/<int:assertion_id>/work-items"
 
@@ -13077,6 +13105,7 @@ api.add_resource(WorkItemHistory, WorkItemHistory.route)
 api.add_resource(TraceabilityRootSpecification, TraceabilityRootSpecification.route)
 api.add_resource(TraceabilitySnippets, TraceabilitySnippets.route)
 api.add_resource(SafetyAssertions, SafetyAssertions.route)
+api.add_resource(SafetyAssertionHistory, SafetyAssertionHistory.route)
 api.add_resource(SafetyAssertionWorkItems, SafetyAssertionWorkItems.route)
 api.add_resource(SwRequirement, SwRequirement.route)
 api.add_resource(TestSpecification, TestSpecification.route)
