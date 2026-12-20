@@ -97,14 +97,15 @@ class ApiJustificationModel(Base):
             _dict["updated_at"] = self.updated_at.strftime(Base.dt_format_str)
         return _dict
 
-    def fork(self, new_api, db_session):
+    def fork(self, new_api, db_session, root_id=None):
         new_api_justification = ApiJustificationModel(
             api=new_api,
             justification=self.justification,
             section=self.section,
             offset=self.offset,
             coverage=self.coverage,
-            created_by=self.created_by
+            created_by=self.created_by,
+            root_id=root_id,
         )
         db_session.add(new_api_justification)
         db_session.commit()

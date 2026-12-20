@@ -121,7 +121,7 @@ class ApiDocumentModel(Base):
         waterfall_coverage = min(max(0, waterfall_coverage), 100)
         return waterfall_coverage
 
-    def fork(self, new_api, db_session):
+    def fork(self, new_api, db_session, root_id=None):
         from db.models.document_document import DocumentDocumentModel
         new_api_document = ApiDocumentModel(
             api=new_api,
@@ -129,7 +129,8 @@ class ApiDocumentModel(Base):
             section=self.section,
             offset=self.offset,
             coverage=self.coverage,
-            created_by=self.created_by
+            created_by=self.created_by,
+            root_id=root_id,
         )
         db_session.add(new_api_document)
         db_session.commit()

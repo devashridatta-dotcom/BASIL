@@ -96,7 +96,8 @@ def test_phase1_sql_creates_new_tables_and_columns_on_a_legacy_schema(client_db)
                 connection.exec_driver_sql(f'DROP TABLE "{table}"')
             connection.commit()
             for filename in ("postgres_traceability_roots.sql", "postgres_safety_assertions.sql"):
-                connection.exec_driver_sql((migration_dir / filename).read_text())
+                with connection.connection.cursor() as cursor:
+                    cursor.execute((migration_dir / filename).read_text())
             connection.commit()
             tables = set(connection.execute(text(
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = :schema"

@@ -322,3 +322,48 @@ def test_component_deletion_cascades_roots_snippets_and_snippet_history(
     assert client_db.session.query(TraceabilityRootModel).filter_by(api_id=component_id).count() == 0
     assert client_db.session.query(TraceabilitySnippetModel).filter_by(api_id=component_id).count() == 0
     assert client_db.session.query(TraceabilitySnippetHistoryModel).filter_by(api_id=component_id).count() == 0
+
+
+def test_new_component_version_copies_roots_snippets_and_mapping_root_ids(
+    client, client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    auth = _auth(user_authentication)
+    user = client_db.session.query(UserModel).filter_by(id=auth["user-id"]).one()
+    root = TraceabilityRootModel(
+        api_id=api.id, work_item_type="document", work_item_id=document.id,
+        work_item_version=1, order_index=3,
+    )
+    requirement = SwRequirementModel("Versioned railway root mapping", "Supervise braking.", user)
+    client_db.session.add_all([root, requirement])
+    client_db.session.flush()
+    client_db.session.add(TraceabilitySnippetModel(
+        api.id, root.id, "Railway safety requirement section.", 0, user,
+    ))
+    client_db.session.add(ApiSwRequirementModel(
+        api, requirement, "Railway safety requirement section.", 0, 100, user, root_id=root.id,
+    ))
+    client_db.session.commit()
+    original_api_id, original_root_id = api.id, root.id
+    response = client.post("/apis/new-version", json={
+        **auth, "api-id": api.id, "new-version": "fork-" + str(api.id),
+    })
+    assert response.status_code == HTTPStatus.CREATED
+    copied_api_id = response.json["id"]
+    assert copied_api_id != original_api_id
+    copied_root = client_db.session.query(TraceabilityRootModel).filter_by(api_id=copied_api_id).one()
+    assert copied_root.id != original_root_id
+    assert copied_root.work_item_id == document.id
+    assert copied_root.work_item_version == 1
+    assert copied_root.order_index == 3
+    copied_snippet = client_db.session.query(TraceabilitySnippetModel).filter_by(
+        api_id=copied_api_id, root_id=copied_root.id,
+    ).one()
+    assert copied_snippet.section == "Railway safety requirement section."
+    copied_mapping = client_db.session.query(ApiSwRequirementModel).filter_by(
+        api_id=copied_api_id, sw_requirement_id=requirement.id,
+    ).one()
+    assert copied_mapping.root_id == copied_root.id
+    assert client_db.session.query(ApiSwRequirementModel).filter_by(
+        api_id=original_api_id, root_id=original_root_id,
+    ).count() == 1

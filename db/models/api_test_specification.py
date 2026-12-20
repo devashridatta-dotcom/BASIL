@@ -139,7 +139,7 @@ class ApiTestSpecificationModel(Base):
         waterfall_coverage = min(max(0, waterfall_coverage), 100)
         return waterfall_coverage
 
-    def fork(self, new_api, db_session):
+    def fork(self, new_api, db_session, root_id=None):
         from db.models.test_specification_test_case import TestSpecificationTestCaseModel
 
         new_api_test_specification = ApiTestSpecificationModel(
@@ -148,7 +148,8 @@ class ApiTestSpecificationModel(Base):
             section=self.section,
             offset=self.offset,
             coverage=self.coverage,
-            created_by=self.created_by
+            created_by=self.created_by,
+            root_id=root_id,
         )
 
         tstcs = db_session.query(TestSpecificationTestCaseModel).filter(
