@@ -12557,6 +12557,19 @@ class SafetyAssertionWorkItems(Resource):
         if any(data.get(key) is None or str(data.get(key)).strip() == "" for key in required):
             api_response.set_message("work_item_type, work_item_id and work_item_version are required")
             return api_response.return_bad_request()
+        work_item_type = str(data["work_item_type"]).strip()
+        supported_types = {"api", "document", "justification", "sw-requirement",
+                           "test-specification", "test-case"}
+        if work_item_type not in supported_types:
+            api_response.set_message("Unsupported work_item_type")
+            return api_response.return_bad_request()
+        try:
+            work_item_id = int(data["work_item_id"])
+            if work_item_id <= 0:
+                raise ValueError()
+        except (TypeError, ValueError):
+            api_response.set_message("work_item_id must be a positive integer")
+            return api_response.return_bad_request()
         version = data.get("safety_assertion_version", assertion.current_version(dbi.session))
         if dbi.session.query(SafetyAssertionHistoryModel).filter(
             SafetyAssertionHistoryModel.assertion_id == assertion_id,
@@ -12566,8 +12579,8 @@ class SafetyAssertionWorkItems(Resource):
         link = SafetyAssertionWorkItemModel(
             safety_assertion_id=assertion_id,
             safety_assertion_version=version,
-            work_item_type=str(data["work_item_type"]).strip(),
-            work_item_id=int(data["work_item_id"]),
+            work_item_type=work_item_type,
+            work_item_id=work_item_id,
             work_item_version=str(data["work_item_version"]).strip(),
             created_by_id=user.id,
             created_by=user,
