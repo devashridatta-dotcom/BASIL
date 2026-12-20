@@ -348,32 +348,24 @@ jobs:
           npm install --no-save cypress-fail-fast@8.2.0
         working-directory: ./app
 
-      - name: Select browser specifications for this isolated environment
-        id: browser_specs
-        working-directory: ./app
-        env:
-          BROWSER_SHARD: ${{ matrix.shard }}
-        run: |
-          node <<'JS'
-          const fs = require('fs')
-          const shard = Number(process.env.BROWSER_SHARD)
-          const files = fs.readdirSync('cypress/e2e').filter(name => name.endsWith('.cy.js')).sort()
-          const specs = files.filter((name, index) => index % 4 === shard).map(name => 'cypress/e2e/' + name)
-          if (!specs.length) throw new Error('No Cypress specifications assigned')
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'specs=' + specs.join(',') + '\n')
-          console.log(specs.join('\n'))
-          JS
-
       - name: Cypress E2E Testing Chrome
         uses: cypress-io/github-action@v6
         with:
           install: false
           browser: chrome
           working-directory: ./app
-          spec: '${{ steps.browser_specs.outputs.specs }}'
-          command: npx cypress run --browser chrome --spec "${{ steps.browser_specs.outputs.specs }}" --env failFast=true
+          command: node cypress/run-shard.cjs
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
+          BROWSER_SHARD: ${{ matrix.shard }}
+          BROWSER_SHARD_COUNT: 4
+
+      - name: Upload browser execution summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-results-${{ matrix.shard }}
+          path: app/cypress-results-*.json
 
       - name: Upload Cypress screenshots
         uses: actions/upload-artifact@v4

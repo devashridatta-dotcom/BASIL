@@ -45,7 +45,7 @@ The workflow runs:
 1. Python flake8 and the repository's Prettier check.
 2. The complete PostgreSQL-backed API pytest suite, including migration tests.
 3. Frontend TypeScript checking, the configured Jest suite and a production build.
-4. Four isolated Podman demo deployments partitioning all Cypress specification files, including phase1_railway.cy.js. Each specification is assigned once by its sorted index; each environment has its own database.
+4. Four isolated Podman demo deployments partitioning all Cypress specification files, including phase1_railway.cy.js. Each specification is assigned once by its sorted index; each environment has its own database. The Cypress module-API runner checks that every assigned file executed and writes a browser execution summary artifact.
 5. The Apache deployment and its login smoke test.
 
 The configured Jest suite currently selects .test.ts files; the legacy App .test.tsx suite is not included by that existing configuration. The Apache login smoke test alone is not full browser validation. Use the individual job conclusions and test summaries for the exact branch commit under review.
