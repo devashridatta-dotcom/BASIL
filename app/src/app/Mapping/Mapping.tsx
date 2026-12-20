@@ -19,6 +19,7 @@ const Mapping: React.FunctionComponent = () => {
   const [dynamicViewData, setDynamicViewData] = React.useState(null)
   const [traceabilityRoots, setTraceabilityRoots] = React.useState<any[]>([])
   const [selectedRootId, setSelectedRootId] = React.useState<string>('')
+  const [safetyAssertionWorkItems, setSafetyAssertionWorkItems] = React.useState<any[]>([])
   const [totalCoverage, setTotalCoverage] = React.useState(-1)
   const { api_id } = useParams<{ api_id: string }>()
 
@@ -53,6 +54,15 @@ const Mapping: React.FunctionComponent = () => {
     }
 
     setNum(num + 1)
+
+    let usageUrl = Constants.API_BASE_URL + '/safety-assertions/usage?api-id=' + api_id
+    if (auth.isLogged()) {
+      usageUrl += '&user-id=' + auth.userId + '&token=' + auth.token
+    }
+    fetch(usageUrl)
+      .then((res) => res.json())
+      .then((data) => setSafetyAssertionWorkItems(Array.isArray(data) ? data : []))
+      .catch((err) => console.log(err.message))
 
     const loadLegacyMapping = () => {
       fetch(url)
@@ -247,6 +257,7 @@ const Mapping: React.FunctionComponent = () => {
           totalCoverage={totalCoverage}
           api={apiData}
           traceabilityRoots={traceabilityRoots}
+          safetyAssertionWorkItems={safetyAssertionWorkItems}
           selectedRootId={selectedRootId}
           setSelectedRootId={setSelectedRootId}
           refreshRoots={refreshRoots}
