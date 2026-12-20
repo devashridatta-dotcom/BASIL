@@ -1,7 +1,7 @@
 import * as React from 'react'
 import {
   Alert, Button, CodeBlock, CodeBlockCode, Form, FormGroup, FormSelect, FormSelectOption,
-  Flex, FlexItem, Modal, ModalVariant, TextArea, TextInput, Title
+  Flex, FlexItem, Label, Modal, ModalVariant, TextArea, TextInput, Title
 } from '@patternfly/react-core'
 import { useAuth } from '@app/User/AuthProvider'
 import * as Constants from '@app/Constants/constants'
@@ -363,6 +363,7 @@ export const ManageRootsModal: React.FunctionComponent<{
               <FlexItem flex={{ default: 'flex_1' }}>
                 <p>#{snippet.id} · offset {snippet.offset} · revision {snippet.version}</p>
                 <p>{snippet.section}</p>
+                {snippet.match ? <Label color='green'>Current</Label> : <Label color='red'>Stale document text</Label>}
               </FlexItem>
               <FlexItem><Button size='sm' variant='secondary' onClick={() => editSnippet(snippet)}>Edit</Button></FlexItem>
               <FlexItem><Button size='sm' variant='danger' onClick={() => deleteSnippet(snippet)}>Delete</Button></FlexItem>
