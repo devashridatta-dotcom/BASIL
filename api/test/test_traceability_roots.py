@@ -141,3 +141,38 @@ def test_mapping_can_be_scoped_to_a_traceability_root(
     history = client_db.session.query(ApiSwRequirementHistoryModel).filter_by(
         id=mapping.id).one()
     assert history.root_id == root.id
+
+
+
+def test_root_and_snippet_delete_guards_preserve_mapped_sections(
+    client, client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    user = client_db.session.query(UserModel).filter_by(
+        id=user_authentication.json["id"]).one()
+    root = TraceabilityRootModel(
+        api_id=api.id, work_item_type="document",
+        work_item_id=document.id, work_item_version=None, order_index=0,
+    )
+    requirement = SwRequirementModel("Protected mapping", "Mapped to a snippet.", user)
+    client_db.session.add_all([root, requirement])
+    client_db.session.flush()
+    snippet = TraceabilitySnippetModel(
+        api.id, root.id, "Railway safety requirement section.", 0, user)
+    mapping = ApiSwRequirementModel(
+        api, requirement, "Railway safety requirement section.", 0, 100, user,
+        root_id=root.id,
+    )
+    client_db.session.add_all([snippet, mapping])
+    client_db.session.commit()
+
+    auth = _auth(user_authentication)
+    response = client.delete("/mapping/roots/snippets", json={
+        **auth, "api-id": api.id, "snippet-id": snippet.id,
+    })
+    assert response.status_code == HTTPStatus.CONFLICT
+
+    response = client.delete("/mapping/roots", json={
+        **auth, "api-id": api.id, "root-id": root.id,
+    })
+    assert response.status_code == HTTPStatus.CONFLICT
