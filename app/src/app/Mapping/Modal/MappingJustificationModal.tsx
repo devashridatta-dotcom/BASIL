@@ -21,6 +21,7 @@ export const MappingJustificationModal: React.FunctionComponent<MappingModalProp
   parentData,
   loadMappingData,
   api
+  rootId,
 }: MappingModalProps) => {
   const [isModalOpen, setIsModalOpen] = React.useState(false)
 
@@ -129,6 +130,7 @@ export const MappingJustificationModal: React.FunctionComponent<MappingModalProp
                 modalSection={modalSection}
                 setModalOffset={setModalOffset}
                 setModalSection={setModalSection}
+              rootId={rootId}
               />
             </TabContentBody>
           </TabContent>
