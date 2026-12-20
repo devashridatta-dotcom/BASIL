@@ -79,6 +79,65 @@ ALTER TABLE document_mapping_api
 ALTER TABLE document_mapping_api_history
     ADD COLUMN IF NOT EXISTS root_id INTEGER NULL;
 
+-- Backfill one document root for each legacy API reference document.
+-- The document text remains externally hosted; this preserves the existing URL
+-- semantics and does not claim to snapshot the external content.
+INSERT INTO documents (
+    title, description, document_type, spdx_relation, url, section, offset, valid,
+    created_by_id, edited_by_id, status, created_at, updated_at
+)
+SELECT
+    'BASIL legacy root for API ' || a.id,
+    'Migrated from the legacy software-component reference document.',
+    'file', '', a.raw_specification_url, '', 0, 0,
+    a.created_by_id, a.edited_by_id, 'NEW', a.created_at, a.updated_at
+FROM apis a
+WHERE COALESCE(a.raw_specification_url, '') <> ''
+  AND NOT EXISTS (
+      SELECT 1 FROM traceability_roots r WHERE r.api_id = a.id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM documents d
+      WHERE d.title = 'BASIL legacy root for API ' || a.id
+        AND d.url = a.raw_specification_url
+  );
+
+INSERT INTO traceability_roots (api_id, work_item_type, work_item_id, work_item_version, order_index)
+SELECT a.id, 'document', d.id, NULL, 0
+FROM apis a
+JOIN documents d
+  ON d.title = 'BASIL legacy root for API ' || a.id
+ AND d.url = a.raw_specification_url
+WHERE COALESCE(a.raw_specification_url, '') <> ''
+  AND NOT EXISTS (
+      SELECT 1 FROM traceability_roots r WHERE r.api_id = a.id
+  );
+
+UPDATE sw_requirement_mapping_api m
+SET root_id = r.id
+FROM traceability_roots r
+WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+
+UPDATE test_specification_mapping_api m
+SET root_id = r.id
+FROM traceability_roots r
+WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+
+UPDATE test_case_mapping_api m
+SET root_id = r.id
+FROM traceability_roots r
+WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+
+UPDATE justification_mapping_api m
+SET root_id = r.id
+FROM traceability_roots r
+WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+
+UPDATE document_mapping_api m
+SET root_id = r.id
+FROM traceability_roots r
+WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+
 CREATE INDEX IF NOT EXISTS ix_sw_requirement_mapping_api_root_id
     ON sw_requirement_mapping_api(root_id);
 CREATE INDEX IF NOT EXISTS ix_test_specification_mapping_api_root_id
