@@ -118,6 +118,7 @@ export const ManageRootsModal: React.FunctionComponent<{
       setMessage('Root revision setting updated.')
       setIsError(false)
       await refresh()
+      onRootsChanged()
       loadMappingData(Constants.force_reload)
     } catch (e) {
       setIsError(true)
@@ -131,6 +132,7 @@ export const ManageRootsModal: React.FunctionComponent<{
       setMessage('Traceability root removed.')
       setIsError(false)
       await refresh()
+      onRootsChanged()
       loadMappingData(Constants.force_reload)
     } catch (e) {
       setIsError(true)
