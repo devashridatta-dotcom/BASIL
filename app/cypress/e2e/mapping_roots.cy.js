@@ -53,7 +53,7 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
       cy.get('[aria-label="Revision for root ' + roots[0] + '"]').select('1')
       cy.contains('strong', '#' + roots[0] + ' ·').closest('.pf-v5-u-py-md')
         .contains('button', 'Save revision').click()
-      cy.contains('Current selection: Pinned revision 1').should('be.visible')
+      cy.contains('Current selection: Pinned revision 1').scrollIntoView().should('be.visible')
       cy.contains('strong', '#' + roots[0] + ' ·').closest('.pf-v5-u-py-md')
         .contains('button', 'Manage snippets').click()
     })
@@ -93,7 +93,7 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
     cy.then(() => cy.contains('strong', '#' + requirementRootId + ' ·').should('not.exist'))
     cy.get('[aria-label="Close"]').last().click()
     cy.get('#select-active-traceability-root').select('')
-    cy.intercept('GET', '**/mapping/api/dynamic-view?*').as('allRootDynamicView')
+    cy.intercept('GET', '**/mapping/root/dynamic-view?*').as('allRootDynamicView')
     cy.get(constants.mapping.select_view_id).select('dynamic-view', { force: true })
     cy.wait('@allRootDynamicView').then(({ response }) => {
       expect(response.statusCode).to.eq(200)

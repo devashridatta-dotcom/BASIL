@@ -1202,7 +1202,7 @@ def get_document_children(_dbi, _document_mapping):
 
 
 def get_api_sw_requirements_mapping_sections(dbi, api, config=None):
-    matrix = get_root_traceability_sections(dbi, api)
+    matrix = root_view_matrix(dbi, api, view="sw_requirements")
     return {
         "mapped": [section for sections in matrix["sections"].values() for section in sections],
         "unmapped": [item for items in matrix["unmapped"].values() for item in items],
@@ -1211,7 +1211,7 @@ def get_api_sw_requirements_mapping_sections(dbi, api, config=None):
 
 
 def get_api_test_specifications_mapping_sections(dbi, api, config=None):
-    matrix = get_root_traceability_sections(dbi, api)
+    matrix = root_view_matrix(dbi, api, view="test_specifications")
     return {
         "mapped": [section for sections in matrix["sections"].values() for section in sections],
         "unmapped": [item for items in matrix["unmapped"].values() for item in items],
@@ -1220,7 +1220,7 @@ def get_api_test_specifications_mapping_sections(dbi, api, config=None):
 
 
 def get_api_test_cases_mapping_sections(dbi, api, config=None):
-    matrix = get_root_traceability_sections(dbi, api)
+    matrix = root_view_matrix(dbi, api, view="test_cases")
     return {
         "mapped": [section for sections in matrix["sections"].values() for section in sections],
         "unmapped": [item for items in matrix["unmapped"].values() for item in items],
@@ -2213,6 +2213,12 @@ class HTMLApi(Resource):
         html += toc_html
 
         for i_mapped_section, mapped_section in enumerate(mapped_sections["mapped"]):
+            from html import escape
+            root = mapped_section.get("root") or {}
+            root_item = root.get("work_item") or {}
+            root_label = str(root_item.get("title", root_item.get("description", "")) or "")
+            html += f"<h2>Root {root.get('id', '')}: {escape(root_label)}</h2>"
+            html += f"<p>Revision: {escape(str(root.get('work_item_version') or 'latest'))}</p>"
             anchor = f"reference_document_snippet-{i_mapped_section+1}"
             html += f"<a name='{anchor}'></a>"
             html += f"<div id='{anchor}'>"
@@ -4769,7 +4775,7 @@ class ApiSpecificationsMapping(Resource):
         get api specifications mapping
         """
         args = get_query_string_args(request.args)
-        matrix = get_root_traceability_sections(dbi, api, args.get("root-id"))
+        matrix = root_view_matrix(dbi, api, args.get("root-id"), "specifications")
         api_response.set_data({
             "mapped": [section for sections in matrix["sections"].values() for section in sections],
             "unmapped": [item for items in matrix["unmapped"].values() for item in items],
@@ -4848,7 +4854,6 @@ def build_root_dynamic_view(dbi, api, root_id, api_specification, is_document=Tr
             ).all()
             snippet[_TCs] = [child.as_dict(db_session=dbi.session) for child in children]
 
-
     tc_rows = (
         dbi.session.query(ApiTestCaseModel)
         .filter(ApiTestCaseModel.api_id == api.id, ApiTestCaseModel.root_id == root_id)
@@ -4907,10 +4912,8 @@ class ApiDynamicViewMapping(Resource):
                 traceability_integer(args["root-id"], 1)
             except (TypeError, ValueError):
                 return api_response.return_bad_request()
-        matrix = get_root_traceability_sections(dbi, api, args.get("root-id"))
+        matrix = root_view_matrix(dbi, api, args.get("root-id"))
         if "root-id" in args and not matrix["roots"]:
-            return api_response.return_not_found()
-        if len(matrix["roots"]) == 1 and matrix["roots"][0]["id"] == 0 and not matrix["roots"][0]["available"]:
             return api_response.return_not_found()
         views = []
         for root in matrix["roots"]:
@@ -4947,7 +4950,7 @@ class ApiJustificationsMapping(Resource):
         get api justifications mapping
         """
         args = get_query_string_args(request.args)
-        matrix = get_root_traceability_sections(dbi, api, args.get("root-id"))
+        matrix = root_view_matrix(dbi, api, args.get("root-id"), "justifications")
         api_response.set_data({
             "mapped": [section for sections in matrix["sections"].values() for section in sections],
             "unmapped": [item for items in matrix["unmapped"].values() for item in items],
@@ -5224,7 +5227,7 @@ class ApiDocumentsMapping(Resource):
     def get(self, api: ApiModel = None, user: UserModel = None, dbi: db_orm.DbInterface = None,
             api_response: ApiResponse = None):
         args = get_query_string_args(request.args)
-        matrix = get_root_traceability_sections(dbi, api, args.get("root-id"))
+        matrix = root_view_matrix(dbi, api, args.get("root-id"), "documents")
         api_response.set_data({
             "mapped": [section for sections in matrix["sections"].values() for section in sections],
             "unmapped": [item for items in matrix["unmapped"].values() for item in items],
@@ -12443,7 +12446,6 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
     roots = root_query.order_by(
         TraceabilityRootModel.order_index, TraceabilityRootModel.id
     ).all()
-    root_records = roots
     result_roots = []
     sections_by_root = {}
     unmapped_by_root = {}
@@ -12459,10 +12461,10 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
         (ApiDocumentModel, _Ds),
     )
 
-    for root in root_records:
-        root_id = root.id if root is not None else None
-        root_type = root.work_item_type if root is not None else "document"
-        root_item = root.resolve_work_item(dbi.session) if root is not None else None
+    for root in roots:
+        root_id = root.id
+        root_type = root.work_item_type
+        root_item = root.resolve_work_item(dbi.session)
 
         if root_type == "document":
             specification = get_api_specification(root_item.get("url", "")) if root_item else None
@@ -12478,7 +12480,7 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
         root_data["weight"] = max(len(specification or ""), 1)
         root_data["coverage"] = 0
         result_roots.append(root_data)
-        root_key = str(root_id if root_id is not None else 0)
+        root_key = str(root_id)
         if specification is None:
             sections_by_root[root_key] = []
             unmapped_by_root[root_key] = []
@@ -12510,7 +12512,7 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
 
         snippets = []
         stale_snippets = []
-        if root is not None and root_type == "document":
+        if root_type == "document":
             for item in dbi.session.query(TraceabilitySnippetModel).filter(
                 TraceabilitySnippetModel.root_id == root.id
             ).order_by(TraceabilitySnippetModel.offset, TraceabilitySnippetModel.id).all():
@@ -12572,6 +12574,51 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
     }
 
 
+def root_view_matrix(dbi, api, selected_root_id=None, view=None):
+    """Keep component coverage global while filtering displayed roots and types."""
+    matrix = get_root_traceability_sections(dbi, api)
+    normalized = str(view or "").replace("-", "_")
+    common = {_Js, _Ds}
+    visible = {
+        _SRs: {_SRs} | common, _TSs: {_TSs} | common, _TCs: {_TCs} | common,
+        _Js: {_Js}, _Ds: {_Ds}, "specifications": set(),
+    }.get(normalized)
+    if visible is not None:
+        for root in matrix["roots"]:
+            key = str(root["id"])
+            original_sections = matrix["sections"][key]
+            if not original_sections:
+                continue
+            specification = "".join(section["section"] for section in sorted(
+                original_sections, key=lambda section: section["offset"]))
+            mappings = {kind: {} for kind in (_SRs, _TSs, _TCs, _Js, _Ds)}
+            snippets = {}
+            for section in original_sections:
+                for kind in visible:
+                    for mapping in section.get(kind, []):
+                        mappings[kind][mapping["relation_id"]] = mapping
+                for snippet in section.get("snippets", []):
+                    snippets[snippet["id"]] = snippet
+            sections = get_split_sections(
+                specification, {kind: list(rows.values()) for kind, rows in mappings.items()},
+                [_SR, _TS, _TC, _J, _D], list(snippets.values()),
+            )
+            for section in sections:
+                section["root_id"] = root["id"]
+                section["root"] = root
+            matrix["sections"][key] = sections
+            matrix["unmapped"][key] = [
+                row for row in matrix["unmapped"][key]
+                if any(kind[:-1] in row for kind in visible)
+            ]
+    if selected_root_id not in (None, ""):
+        key = str(selected_root_id)
+        matrix["roots"] = [root for root in matrix["roots"] if str(root["id"]) == key]
+        for field in ("sections", "unmapped", "stale_snippets"):
+            matrix[field] = {root_key: value for root_key, value in matrix[field].items() if root_key == key}
+    return matrix
+
+
 class RootTraceabilityMapping(Resource):
     route = "/mapping/root/specifications"
 
@@ -12587,7 +12634,10 @@ class RootTraceabilityMapping(Resource):
                 except (TypeError, ValueError):
                     api_response.set_message(field + " must be a positive integer")
                     return api_response.return_bad_request()
-        api_response.set_data(get_root_traceability_sections(dbi, api, args.get("root-id")))
+        matrix = root_view_matrix(dbi, api, args.get("root-id"), args.get("mapping-view"))
+        if args.get("root-id") and not matrix["roots"]:
+            return api_response.return_not_found()
+        api_response.set_data(matrix)
         return api_response.return_ok()
 
 

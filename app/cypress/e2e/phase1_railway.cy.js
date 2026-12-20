@@ -33,7 +33,7 @@ describe('Phase 1 railway roots and versioned safety assertions', () => {
       expect(response.statusCode).to.eq(201)
       documentId = response.body.work_item_id
     })
-    cy.contains('Current selection: Latest revision').should('be.visible')
+    cy.contains('Current selection: Latest revision').scrollIntoView().should('be.visible')
     cy.contains('button', 'Manage snippets').click()
     cy.get('#traceability-root-snippet-specification', { timeout: 20000 }).invoke('text').then((text) => {
       expect(text.length).to.be.greaterThan(20)

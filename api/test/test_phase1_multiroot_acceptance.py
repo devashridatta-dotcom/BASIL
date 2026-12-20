@@ -6,10 +6,11 @@ import pytest
 from db.models.api import ApiModel
 from db.models.api_sw_requirement import ApiSwRequirementModel
 from db.models.api_test_specification import ApiTestSpecificationModel
+from db.models.api_test_case import ApiTestCaseModel
 from db.models.sw_requirement_sw_requirement import SwRequirementSwRequirementModel
-from db.models.test_case import TestCaseModel
-from db.models.test_specification import TestSpecificationModel
-from db.models.test_specification_test_case import TestSpecificationTestCaseModel
+from db.models.test_case import TestCaseModel as CaseModel
+from db.models.test_specification import TestSpecificationModel as SpecificationModel
+from db.models.test_specification_test_case import TestSpecificationTestCaseModel as SpecificationCaseMapping
 from db.models.document import DocumentModel
 from db.models.sw_requirement import SwRequirementModel
 from db.models.traceability_root import TraceabilityRootModel
@@ -116,15 +117,16 @@ def test_dynamic_endpoint_preserves_indirect_mappings_in_their_own_root(
 ):
     auth, user, component, roots, mappings, _ = _context(client_db, user_authentication, tmp_path)
     child_requirement = SwRequirementModel("Brake sensor integrity", "Monitor input integrity.", user)
-    specification = TestSpecificationModel("Braking verification", "Train configured", "Apply braking", "Stops safely", user)
-    case = TestCaseModel("", "", "Brake intervention", "Check emergency braking.", user)
+    specification = SpecificationModel(
+        "Braking verification", "Train configured", "Apply braking", "Stops safely", user)
+    case = CaseModel("", "", "Brake intervention", "Check emergency braking.", user)
     client_db.session.add_all([child_requirement, specification, case])
     client_db.session.flush()
     child = SwRequirementSwRequirementModel(mappings[0], None, child_requirement, 100, user)
     direct_ts = ApiTestSpecificationModel(component, specification, "gamma", 11, 100, user, root_id=roots[1].id)
     client_db.session.add_all([child, direct_ts])
     client_db.session.flush()
-    client_db.session.add(TestSpecificationTestCaseModel(direct_ts, None, case, 100, user))
+    client_db.session.add(SpecificationCaseMapping(direct_ts, None, case, 100, user))
     client_db.session.commit()
     response = client.get("/mapping/root/dynamic-view", query_string={**auth, "api-id": component.id})
     assert response.status_code == HTTPStatus.OK
@@ -149,3 +151,36 @@ def test_spdx_keeps_same_url_and_range_distinct_for_different_roots(
     assert len(snippets) == 2
     assert len({item.from_file.spdx_id for item in snippets}) == 2
     assert {item.name for item in snippets} == {str(sources[0])}
+
+
+def test_work_item_view_filter_does_not_replace_global_component_coverage(
+    client, client_db, user_authentication, tmp_path
+):
+    auth, user, component, roots, _, _ = _context(client_db, user_authentication, tmp_path)
+    case = CaseModel("", "", "Brake intervention", "Verify braking.", user)
+    client_db.session.add(case)
+    client_db.session.flush()
+    client_db.session.add(ApiTestCaseModel(component, case, "gamma", 11, 100, user, root_id=roots[0].id))
+    client_db.session.commit()
+    args = {**auth, "api-id": component.id}
+    full = client.get("/mapping/root/specifications", query_string=args)
+    filtered = client.get("/mapping/root/specifications", query_string={**args, "mapping-view": "test-cases"})
+    assert full.status_code == filtered.status_code == HTTPStatus.OK
+    assert filtered.json["total_coverage"] == full.json["total_coverage"]
+    sections = [section for group in filtered.json["sections"].values() for section in group]
+    assert not any(section["sw_requirements"] for section in sections)
+    assert any(section["test_cases"] for section in sections)
+    selected = client.get("/mapping/root/dynamic-view", query_string={**args, "root-id": roots[1].id})
+    assert selected.json["total_coverage"] == full.json["total_coverage"]
+
+
+def test_spdx_ranges_use_inclusive_utf8_byte_offsets(client_db, user_authentication, tmp_path):
+    _, user, component, roots, mappings, sources = _context(client_db, user_authentication, tmp_path)
+    sources[0].write_text("🚆 alpha beta gamma", encoding="utf-8")
+    mappings[0].offset = 2
+    client_db.session.commit()
+    manager = SPDXManager(user=user, library_name="railway", apis=[component], dbi=client_db)
+    snippet = next(item for item in manager.sbom if isinstance(item, SPDXSnippet)
+                   and item.from_file.spdx_id.endswith(f":root:{roots[0].id}"))
+    assert snippet.byte_range.beginIntegerRange == 6
+    assert snippet.byte_range.endIntegerRange == 10

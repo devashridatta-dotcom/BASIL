@@ -8,6 +8,10 @@ import pytest
 
 from api import api as api_module
 from db.models.document import DocumentModel
+from db.models.justification import JustificationModel
+from db.models.sw_requirement import SwRequirementModel
+from db.models.test_case import TestCaseModel as CaseModel
+from db.models.test_specification import TestSpecificationModel as SpecificationModel
 from db.models.traceability_root import TraceabilityRootModel
 from db.models.user import UserModel
 
@@ -111,3 +115,62 @@ def test_root_preflight_does_not_require_a_json_request_body(client):
         "Access-Control-Request-Headers": "content-type",
     })
     assert response.status_code == HTTPStatus.OK
+
+
+@pytest.mark.parametrize("item_type", ["document", "sw-requirement", "test-specification", "test-case", "justification"])
+def test_every_root_type_supports_owner_crud_and_rejects_other_actors(
+    client, client_db, user_authentication, reader_authentication, guest_authentication, tmp_path, item_type
+):
+    component_id = _component(client, user_authentication)
+    user = client_db.session.get(UserModel, user_authentication.json["id"])
+    source = tmp_path / "root-type.txt"
+    source.write_text("Railway braking supervision.")
+    factories = {
+        "document": lambda: DocumentModel("Source", "Railway", "file", "", str(source), "", 0, 1, user),
+        "sw-requirement": lambda: SwRequirementModel("Stopping margin", "Apply emergency braking.", user),
+        "test-specification": lambda: SpecificationModel("Braking test", "Train configured", "Brake", "Stops", user),
+        "test-case": lambda: CaseModel("", "", "Brake intervention", "Check braking.", user),
+        "justification": lambda: JustificationModel("Independent braking analysis.", user),
+    }
+    item = factories[item_type]()
+    client_db.session.add(item)
+    client_db.session.commit()
+    payload = {"api-id": component_id, "work-item-type": item_type,
+               "work-item-id": item.id, "work-item-version": 1}
+    created = client.post("/mapping/roots", json={**_auth(user_authentication), **payload})
+    assert created.status_code == HTTPStatus.CREATED
+    root_id = created.json["id"]
+    for actor in ({}, _auth(reader_authentication), _auth(guest_authentication)):
+        read = client.get("/mapping/roots", query_string={**actor, "api-id": component_id})
+        assert read.status_code == HTTPStatus.OK
+        assert read.json[0]["available"] is True
+        for method in ("POST", "PUT", "DELETE"):
+            rejected = client.open("/mapping/roots", method=method, json={
+                **actor, **payload, "root-id": root_id, "order-index": 99,
+            })
+            assert rejected.status_code == HTTPStatus.UNAUTHORIZED
+    client_db.session.expire_all()
+    assert client_db.session.get(TraceabilityRootModel, root_id).order_index == 0
+    updated = client.put("/mapping/roots", json={
+        **_auth(user_authentication), "api-id": component_id, "root-id": root_id,
+        "work-item-version": "latest", "order-index": 2,
+    })
+    assert updated.status_code == HTTPStatus.OK
+    assert updated.json["work_item_version"] is None and updated.json["order_index"] == 2
+    assert client.delete("/mapping/roots", json={
+        **_auth(user_authentication), "api-id": component_id, "root-id": root_id,
+    }).status_code == HTTPStatus.OK
+
+
+@pytest.mark.parametrize("endpoint", [
+    "/mapping/roots/specification", "/mapping/roots/snippets",
+    "/mapping/root/specifications", "/mapping/root/dynamic-view",
+])
+def test_unknown_or_foreign_root_does_not_return_a_different_document(
+    client, user_authentication, endpoint
+):
+    component_id = _component(client, user_authentication)
+    response = client.get(endpoint, query_string={
+        **_auth(user_authentication), "api-id": component_id, "root-id": 999999999,
+    })
+    assert response.status_code == HTTPStatus.NOT_FOUND

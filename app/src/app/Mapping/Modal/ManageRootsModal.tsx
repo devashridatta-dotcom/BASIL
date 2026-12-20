@@ -532,9 +532,17 @@ export const ManageRootsModal: React.FunctionComponent<{
                 </FormSelect>
               </FlexItem>
               <FlexItem>
-                <TextInput aria-label={'Order for root ' + root.id} value={rootOrders[root.id] ?? String(root.order_index)}
-                onChange={(_event, value) => setRootOrders((previous) => ({ ...previous, [root.id]: value }))} />
-              <Button size='sm' variant='secondary' isDisabled={!canWrite || !/^\d+$/.test(rootOrders[root.id] ?? String(root.order_index))} onClick={() => saveRoot(root)}>
+                <TextInput
+                  aria-label={'Order for root ' + root.id}
+                  value={rootOrders[root.id] ?? String(root.order_index)}
+                  onChange={(_event, value) => setRootOrders((previous) => ({ ...previous, [root.id]: value }))}
+                />
+                <Button
+                  size='sm'
+                  variant='secondary'
+                  isDisabled={!canWrite || !/^\d+$/.test(rootOrders[root.id] ?? String(root.order_index))}
+                  onClick={() => saveRoot(root)}
+                >
                   Save revision
                 </Button>
               </FlexItem>

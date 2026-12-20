@@ -116,6 +116,40 @@ jobs:
       - name: Verify the upgraded installation with the new application
         run: PYTHONPATH=.:api python deploy/verify_phase1_upgrade.py verify
 
+  documentation:
+    name: Build documentation and check deployment scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install sphinx==8.2.3
+      - run: python -m sphinx -b html docs/source /tmp/basil-docs
+      - name: Validate deployment shell syntax
+        run: |
+          for deployment_script in deploy/apache/*.sh
+          do
+            bash -n "$deployment_script"
+          done
+      - name: Verify current-source deployment preserves its checkout
+        run: |
+          deployment_test_directory=$(mktemp -d)
+          git -C "$deployment_test_directory" init
+          git -C "$deployment_test_directory" config user.name "deployment-test"
+          git -C "$deployment_test_directory" config user.email "deployment@example.test"
+          touch "$deployment_test_directory/source.txt"
+          git -C "$deployment_test_directory" add source.txt
+          git -C "$deployment_test_directory" commit -m "Deployment source fixture"
+          deployment_expected_head=$(git -C "$deployment_test_directory" rev-parse HEAD)
+          (
+            cd deploy/apache
+            source ./common.sh
+            clone_basil_repo_if_needed unused "$deployment_test_directory" 0 0 ""
+          )
+          test "$(git -C "$deployment_test_directory" rev-parse HEAD)" = "$deployment_expected_head"
+          test -z "$(git -C "$deployment_test_directory" status --porcelain)"
+
   lint:
     name: Lint Python and JavaScript
     runs-on: ubuntu-24.04
@@ -238,7 +272,6 @@ jobs:
           browser: chrome
           working-directory: ./app
           spec: 'cypress/e2e/phase1_railway.cy.js,cypress/e2e/specification_permissions.cy.js,cypress/e2e/mapping_roots.cy.js'
-          command: npx cypress run --browser chrome --spec cypress/e2e/phase1_railway.cy.js,cypress/e2e/specification_permissions.cy.js --env failFast=true
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
 
