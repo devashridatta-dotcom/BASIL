@@ -94,7 +94,7 @@ def test_document_root_specification_and_versioned_snippets(
 
     response = client.put("/mapping/roots/snippets", json={
         **auth, "api-id": api.id, "snippet-id": snippet_id,
-        "section": "Railway safety requirement section. (reviewed)", "offset": 0,
+        "section": "Second section.", "offset": 36,
     })
     assert response.status_code == HTTPStatus.OK
     assert response.json["version"] == 2
