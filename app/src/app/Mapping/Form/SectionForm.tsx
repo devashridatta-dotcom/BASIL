@@ -1,5 +1,6 @@
 import React from 'react'
 import * as Constants from '../../Constants/constants'
+import { useAuth } from '../../User/AuthProvider'
 import {
   Button,
   CodeBlock,
@@ -17,6 +18,7 @@ export interface SectionFormProps {
   modalSection
   setModalOffset
   setModalSection
+  rootId?: string
 }
 
 export const SectionForm: React.FunctionComponent<SectionFormProps> = ({
@@ -24,10 +26,36 @@ export const SectionForm: React.FunctionComponent<SectionFormProps> = ({
   modalOffset,
   modalSection,
   setModalOffset,
-  setModalSection
+  setModalSection,
+  rootId
 }: SectionFormProps) => {
+  const auth = useAuth()
+  const [rawSpecification, setRawSpecification] = React.useState(api?.raw_specification || '')
   const [sectionValue, setSectionValue] = React.useState(modalSection == undefined ? '' : modalSection)
   const [validatedSectionValue, setValidatedSectionValue] = React.useState<Constants.validate>('error')
+
+  React.useEffect(() => {
+    if (!rootId) {
+      setRawSpecification(api?.raw_specification || '')
+      return
+    }
+    let url = Constants.API_BASE_URL + '/mapping/roots/specification?api-id=' +
+      api.id + '&root-id=' + rootId
+    if (auth.isLogged()) {
+      url += '&user-id=' + auth.userId + '&token=' + auth.token
+    }
+    fetch(url)
+      .then((response) => response.json())
+      .then((data) => {
+        setRawSpecification(data.raw_specification || '\u200b')
+        setSectionValue('')
+        setOffsetValue(0)
+        setModalSection('')
+        setModalOffset(0)
+      })
+      .catch(() => setRawSpecification('\u200b'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rootId, api?.id, auth.userId, auth.token])
 
   const [offsetValue, setOffsetValue] = React.useState(modalOffset == undefined ? 0 : modalOffset)
   const [validatedOffsetValue, setValidatedOffsetValue] = React.useState<Constants.validate>('error')
@@ -44,7 +72,7 @@ export const SectionForm: React.FunctionComponent<SectionFormProps> = ({
     if (offsetValue === '') {
       setValidatedOffsetValue('default')
     } else if (/^\d+$/.test(offsetValue)) {
-      if (offsetValue >= 0 && offsetValue <= api['raw_specification'].length) {
+      if (offsetValue >= 0 && offsetValue <= rawSpecification.length) {
         setValidatedOffsetValue('success')
       } else {
         setValidatedOffsetValue('error')
@@ -81,8 +109,8 @@ export const SectionForm: React.FunctionComponent<SectionFormProps> = ({
   }
 
   const setSectionAsFullDocument = () => {
-    setSectionValue(api['raw_specification'])
-    setModalSection(api['raw_specification'])
+    setSectionValue(rawSpecification)
+    setModalSection(rawSpecification)
     setOffsetValue(0)
     setModalOffset(0)
   }
