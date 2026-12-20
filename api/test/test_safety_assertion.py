@@ -1,5 +1,6 @@
 from http import HTTPStatus
 
+from db.models.user import UserModel
 from db.models.safety_assertion import (
     SafetyAssertionHistoryModel,
     SafetyAssertionModel,
@@ -47,9 +48,9 @@ def test_create_and_version_safety_assertion(client, client_db, user_authenticat
 def test_associate_assertion_with_work_item_and_query_usage(
     client, client_db, user_authentication
 ):
-    user = client_db.session.query(__import__(
-        "db.models.user", fromlist=["UserModel"]).UserModel
-    ).filter_by(id=user_authentication.json["id"]).one()
+    user = client_db.session.query(UserModel).filter_by(
+        id=user_authentication.json["id"]
+    ).one()
     assertion = SafetyAssertionModel("QM", "The watchdog remains active.", user)
     client_db.session.add(assertion)
     client_db.session.commit()
