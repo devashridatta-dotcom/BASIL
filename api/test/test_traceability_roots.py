@@ -7,6 +7,7 @@ from db.models.api_sw_requirement import ApiSwRequirementModel, ApiSwRequirement
 from db.models.sw_requirement import SwRequirementModel
 from db.models.traceability_snippet import TraceabilitySnippetHistoryModel, TraceabilitySnippetModel
 from db.models.user import UserModel
+from api.api import get_root_traceability_sections
 
 
 def _auth(user_authentication):
@@ -176,3 +177,43 @@ def test_root_and_snippet_delete_guards_preserve_mapped_sections(
         **auth, "api-id": api.id, "root-id": root.id,
     })
     assert response.status_code == HTTPStatus.CONFLICT
+
+
+
+def test_root_traceability_engine_seeds_snippet_boundaries_and_scopes_mappings(
+    client, client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    user = client_db.session.query(UserModel).filter_by(
+        id=user_authentication.json["id"]).one()
+    root = TraceabilityRootModel(
+        api_id=api.id, work_item_type="document",
+        work_item_id=document.id, work_item_version=None, order_index=0,
+    )
+    requirement = SwRequirementModel("Root engine requirement", "Mapped to root text.", user)
+    client_db.session.add_all([root, requirement])
+    client_db.session.flush()
+    snippet = TraceabilitySnippetModel(
+        api.id, root.id, "Railway safety requirement section.", 0, user)
+    mapping = ApiSwRequirementModel(
+        api, requirement, "Railway safety requirement section.", 0, 100, user,
+        root_id=root.id,
+    )
+    client_db.session.add_all([snippet, mapping])
+    client_db.session.commit()
+
+    result = get_root_traceability_sections(client_db, api)
+    root_key = str(root.id)
+    assert result["roots"][0]["id"] == root.id
+    assert len(result["sections"][root_key]) >= 2
+    first_section = result["sections"][root_key][0]
+    assert first_section["snippets"]
+    assert first_section["sw_requirements"]
+    assert first_section["offset"] == 0
+
+    auth = _auth(user_authentication)
+    response = client.get("/mapping/root/specifications", query_string={
+        **auth, "api-id": api.id,
+    })
+    assert response.status_code == HTTPStatus.OK
+    assert str(root.id) in response.json["sections"]
