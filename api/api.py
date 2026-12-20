@@ -1202,217 +1202,31 @@ def get_document_children(_dbi, _document_mapping):
     return tmp
 
 
-def get_api_sw_requirements_mapping_sections(dbi, api, config={}):
-    if dbi.session.query(TraceabilityRootModel.id).filter_by(api_id=api.id).first():
-        matrix = get_root_traceability_sections(dbi, api)
-        return {"mapped": [section for sections in matrix["sections"].values() for section in sections],
-                "unmapped": [item for items in matrix["unmapped"].values() for item in items]}
-
-    include_justifications = bool_from_string(config.get(EXP_CONF_INCLUDE_JUSTIFICATIONS, "true"))
-    include_documents = bool_from_string(config.get(EXP_CONF_INCLUDE_DOCUMENTS, "true"))
-
-    api_specification = get_api_specification(api.raw_specification_url)
-    if api_specification is None:
-        api_specification = (
-            "WARNING: Unable to load the Reference Document, "
-            "please check the url/path value in the Software Component properties "
-            "and that the file still exists in the expected location"
-        )
-
-    sr = (
-        dbi.session.query(ApiSwRequirementModel)
-        .filter(ApiSwRequirementModel.api_id == api.id)
-        .order_by(ApiSwRequirementModel.offset.asc())
-        .all()
-    )
-    sr_mapping = [x.as_dict(db_session=dbi.session) for x in sr]
-
-    documents_mapping = []
-    if include_documents:
-        documents = (
-            dbi.session.query(ApiDocumentModel)
-            .filter(ApiDocumentModel.api_id == api.id)
-            .order_by(ApiDocumentModel.offset.asc())
-            .all()
-        )
-        documents_mapping = [x.as_dict(db_session=dbi.session) for x in documents]
-
-    justifications_mapping = []
-    if include_justifications:
-        justifications = (
-            dbi.session.query(ApiJustificationModel)
-            .filter(ApiJustificationModel.api_id == api.id)
-            .order_by(ApiJustificationModel.offset.asc())
-            .all()
-        )
-        justifications_mapping = [x.as_dict(db_session=dbi.session) for x in justifications]
-
-    mapping = {_A: api.as_dict(), _SRs: sr_mapping, _Js: justifications_mapping, _Ds: documents_mapping}
-
-    for iType in [_SRs, _Js, _Ds]:
-        for iMapping in range(len(mapping[iType])):
-            current_offset = mapping[iType][iMapping]["offset"]
-            current_section = mapping[iType][iMapping]["section"]
-            mapping[iType][iMapping]["match"] = (
-                api_specification[current_offset: current_offset + len(current_section)] == current_section
-            )
-
-    mapped_sections = get_split_sections(api_specification, mapping, [_SR, _J, _D])
-    unmapped_sections = [x for x in mapping[_SRs] if not x["match"]]
-    unmapped_sections += [x for x in mapping[_Js] if not x["match"]]
-    unmapped_sections += [x for x in mapping[_Ds] if not x["match"]]
-
-    unmapped_sections = extend_unmapped_sections_for_auto_fix(unmapped_sections, api_specification)
-
-    for iMS in range(len(mapped_sections)):
-        for iD in range(len(mapped_sections[iMS][_Ds])):
-            document_children_data = get_document_children(dbi, mapped_sections[iMS][_Ds][iD])
-            mapped_sections[iMS][_Ds][iD] = document_children_data
-
-        for iSR in range(len(mapped_sections[iMS][_SRs])):
-            sw_requirement_children_data = get_sw_requirement_children(dbi, mapped_sections[iMS][_SRs][iSR], config)
-            mapped_sections[iMS][_SRs][iSR] = sw_requirement_children_data
-
-    ret = {"mapped": mapped_sections, "unmapped": unmapped_sections}
-
-    return ret
+def get_api_sw_requirements_mapping_sections(dbi, api, config=None):
+    matrix = get_root_traceability_sections(dbi, api)
+    return {
+        "mapped": [section for sections in matrix["sections"].values() for section in sections],
+        "unmapped": [item for items in matrix["unmapped"].values() for item in items],
+        "roots": matrix["roots"], "total_coverage": matrix["total_coverage"],
+    }
 
 
-def get_api_test_specifications_mapping_sections(dbi, api):
-    if dbi.session.query(TraceabilityRootModel.id).filter_by(api_id=api.id).first():
-        matrix = get_root_traceability_sections(dbi, api)
-        return {"mapped": [section for sections in matrix["sections"].values() for section in sections],
-                "unmapped": [item for items in matrix["unmapped"].values() for item in items]}
-
-    undesired_keys = ["section", "offset"]
-
-    api_specification = get_api_specification(api.raw_specification_url)
-    if api_specification is None:
-        return []
-
-    ts = (
-        dbi.session.query(ApiTestSpecificationModel)
-        .filter(ApiTestSpecificationModel.api_id == api.id)
-        .order_by(ApiTestSpecificationModel.offset.asc())
-        .all()
-    )
-    ts_mapping = [x.as_dict(db_session=dbi.session) for x in ts]
-
-    documents = (
-        dbi.session.query(ApiDocumentModel)
-        .filter(ApiDocumentModel.api_id == api.id)
-        .order_by(ApiDocumentModel.offset.asc())
-        .all()
-    )
-    documents_mapping = [x.as_dict(db_session=dbi.session) for x in documents]
-
-    justifications = (
-        dbi.session.query(ApiJustificationModel)
-        .filter(ApiJustificationModel.api_id == api.id)
-        .order_by(ApiJustificationModel.offset.asc())
-        .all()
-    )
-    justifications_mapping = [x.as_dict(db_session=dbi.session) for x in justifications]
-
-    mapping = {_A: api.as_dict(), _TSs: ts_mapping, _Js: justifications_mapping, _Ds: documents_mapping}
-
-    for iTS in range(len(mapping[_TSs])):
-        # Indirect Test Cases
-        curr_ats_id = mapping[_TSs][iTS]["relation_id"]
-
-        ind_tc = (
-            dbi.session.query(TestSpecificationTestCaseModel)
-            .filter(TestSpecificationTestCaseModel.test_specification_mapping_api_id == curr_ats_id)
-            .all()
-        )
-        mapping[_TSs][iTS][_TS][_TCs] = [
-            get_dict_without_keys(x.as_dict(db_session=dbi.session), undesired_keys + ["api"]) for x in ind_tc
-        ]
-
-    for iType in [_TSs, _Js, _Ds]:
-        for iMapping in range(len(mapping[iType])):
-            current_offset = mapping[iType][iMapping]["offset"]
-            current_section = mapping[iType][iMapping]["section"]
-            mapping[iType][iMapping]["match"] = (
-                api_specification[current_offset: current_offset + len(current_section)] == current_section
-            )
-
-    mapped_sections = get_split_sections(api_specification, mapping, [_TS, _J, _D])
-    unmapped_sections = [x for x in mapping[_TSs] if not x["match"]]
-    unmapped_sections += [x for x in mapping[_Js] if not x["match"]]
-    unmapped_sections += [x for x in mapping[_Ds] if not x["match"]]
-
-    unmapped_sections = extend_unmapped_sections_for_auto_fix(unmapped_sections, api_specification)
-
-    for iMS in range(len(mapped_sections)):
-        for iD in range(len(mapped_sections[iMS][_Ds])):
-            document_children_data = get_document_children(dbi, mapped_sections[iMS][_Ds][iD])
-            mapped_sections[iMS][_Ds][iD] = document_children_data
-
-    ret = {"mapped": mapped_sections, "unmapped": unmapped_sections}
-
-    return ret
+def get_api_test_specifications_mapping_sections(dbi, api, config=None):
+    matrix = get_root_traceability_sections(dbi, api)
+    return {
+        "mapped": [section for sections in matrix["sections"].values() for section in sections],
+        "unmapped": [item for items in matrix["unmapped"].values() for item in items],
+        "roots": matrix["roots"], "total_coverage": matrix["total_coverage"],
+    }
 
 
-def get_api_test_cases_mapping_sections(dbi, api):
-    if dbi.session.query(TraceabilityRootModel.id).filter_by(api_id=api.id).first():
-        matrix = get_root_traceability_sections(dbi, api)
-        return {"mapped": [section for sections in matrix["sections"].values() for section in sections],
-                "unmapped": [item for items in matrix["unmapped"].values() for item in items]}
-
-    api_specification = get_api_specification(api.raw_specification_url)
-    if api_specification is None:
-        return []
-
-    tc = (
-        dbi.session.query(ApiTestCaseModel)
-        .filter(ApiTestCaseModel.api_id == api.id)
-        .order_by(ApiTestCaseModel.offset.asc())
-        .all()
-    )
-    tc_mapping = [x.as_dict(db_session=dbi.session) for x in tc]
-
-    documents = (
-        dbi.session.query(ApiDocumentModel)
-        .filter(ApiDocumentModel.api_id == api.id)
-        .order_by(ApiDocumentModel.offset.asc())
-        .all()
-    )
-    documents_mapping = [x.as_dict(db_session=dbi.session) for x in documents]
-
-    justifications = (
-        dbi.session.query(ApiJustificationModel)
-        .filter(ApiJustificationModel.api_id == api.id)
-        .order_by(ApiJustificationModel.offset.asc())
-        .all()
-    )
-    justifications_mapping = [x.as_dict(db_session=dbi.session) for x in justifications]
-
-    mapping = {_A: api.as_dict(), _TCs: tc_mapping, _Js: justifications_mapping, _Ds: documents_mapping}
-
-    for iType in [_TCs, _Js, _Ds]:
-        for iMapping in range(len(mapping[iType])):
-            current_offset = mapping[iType][iMapping]["offset"]
-            current_section = mapping[iType][iMapping]["section"]
-            mapping[iType][iMapping]["match"] = (
-                api_specification[current_offset: current_offset + len(current_section)] == current_section
-            )
-
-    mapped_sections = get_split_sections(api_specification, mapping, [_TC, _J, _D])
-    unmapped_sections = [x for x in mapping[_TCs] if not x["match"]]
-    unmapped_sections += [x for x in mapping[_Js] if not x["match"]]
-    unmapped_sections += [x for x in mapping[_Ds] if not x["match"]]
-
-    unmapped_sections = extend_unmapped_sections_for_auto_fix(unmapped_sections, api_specification)
-
-    for iMS in range(len(mapped_sections)):
-        for iD in range(len(mapped_sections[iMS][_Ds])):
-            document_children_data = get_document_children(dbi, mapped_sections[iMS][_Ds][iD])
-            mapped_sections[iMS][_Ds][iD] = document_children_data
-
-    ret = {"mapped": mapped_sections, "unmapped": unmapped_sections}
-
-    return ret
+def get_api_test_cases_mapping_sections(dbi, api, config=None):
+    matrix = get_root_traceability_sections(dbi, api)
+    return {
+        "mapped": [section for sections in matrix["sections"].values() for section in sections],
+        "unmapped": [item for items in matrix["unmapped"].values() for item in items],
+        "roots": matrix["roots"], "total_coverage": matrix["total_coverage"],
+    }
 
 
 def check_direct_work_items_against_another_spec_file(db_session, spec, api, root_id=None):
@@ -2969,23 +2783,6 @@ class CommentMentionableUsers(Resource):
         return api_response.return_ok()
 
 
-def legacy_specification_context_is_supported(dbi, api):
-    """Keep the original document workflow valid after the additive backfill."""
-    roots = dbi.session.query(TraceabilityRootModel).filter(
-        TraceabilityRootModel.api_id == api.id
-    ).all()
-    if not roots:
-        return True
-    if len(roots) != 1:
-        return False
-    root = roots[0]
-    if root.work_item_type != "document" or root.work_item_version is not None:
-        return False
-    item = root.resolve_work_item(dbi.session)
-    return bool(item and item.get("title") == f"BASIL legacy root for API {api.id}"
-                and item.get("url") == api.raw_specification_url)
-
-
 class CheckSpecification(Resource):
     route = "/apis/check-specification"
     fields = ["id"]
@@ -3021,22 +2818,19 @@ class CheckSpecification(Resource):
         if "r" not in get_api_user_permissions(api, user, dbi.session):
             return api_response.return_forbidden_read()
 
-        root_id = None
-        if request_data.get("root-id") not in (None, ""):
-            root_id = parse_int(request_data["root-id"])
-            root = dbi.session.query(TraceabilityRootModel).filter(
-                TraceabilityRootModel.id == root_id, TraceabilityRootModel.api_id == api.id,
-                TraceabilityRootModel.work_item_type == "document",
-            ).first() if root_id and root_id > 0 else None
-            if root is None:
-                return api_response.return_not_found()
-            item = root.resolve_work_item(dbi.session)
-            spec = get_api_specification(item.get("url", "")) if item else None
-        else:
-            if not legacy_specification_context_is_supported(dbi, api):
-                api_response.set_message("Select a document root for specification checking or repair")
-                return api_response.return_conflict()
-            spec = get_api_specification(request_data.get("url", api.raw_specification_url))
+        try:
+            root_id = traceability_integer(request_data.get("root-id"), 1)
+        except (TypeError, ValueError):
+            api_response.set_message("Select a document root using root-id")
+            return api_response.return_bad_request()
+        root = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.id == root_id, TraceabilityRootModel.api_id == api.id,
+            TraceabilityRootModel.work_item_type == "document",
+        ).first()
+        if root is None:
+            return api_response.return_not_found()
+        item = root.resolve_work_item(dbi.session)
+        spec = get_api_specification(item.get("url", "")) if item else None
 
         if spec is None:
             return api_response.return_not_found()
@@ -3204,22 +2998,19 @@ class FixNewSpecificationWarnings(Resource):
         ):
             return api_response.return_forbidden_write()
 
-        root_id = None
-        if request_data.get("root-id") not in (None, ""):
-            root_id = parse_int(request_data["root-id"])
-            root = dbi.session.query(TraceabilityRootModel).filter(
-                TraceabilityRootModel.id == root_id, TraceabilityRootModel.api_id == api.id,
-                TraceabilityRootModel.work_item_type == "document",
-            ).first() if root_id and root_id > 0 else None
-            if root is None:
-                return api_response.return_not_found()
-            item = root.resolve_work_item(dbi.session)
-            spec = get_api_specification(item.get("url", "")) if item else None
-        else:
-            if not legacy_specification_context_is_supported(dbi, api):
-                api_response.set_message("Select a document root for specification checking or repair")
-                return api_response.return_conflict()
-            spec = get_api_specification(request_data.get("url", api.raw_specification_url))
+        try:
+            root_id = traceability_integer(request_data.get("root-id"), 1)
+        except (TypeError, ValueError):
+            api_response.set_message("Select a document root using root-id")
+            return api_response.return_bad_request()
+        root = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.id == root_id, TraceabilityRootModel.api_id == api.id,
+            TraceabilityRootModel.work_item_type == "document",
+        ).first()
+        if root is None:
+            return api_response.return_not_found()
+        item = root.resolve_work_item(dbi.session)
+        spec = get_api_specification(item.get("url", "")) if item else None
 
         if spec is None:
             return api_response.return_not_found()
@@ -3397,6 +3188,9 @@ class Api(Resource):
         api_response.set_args(request.get_json(force=True))
 
         request_data = request.get_json(force=True)
+        if "raw-specification-url" in request_data or "raw_specification_url" in request_data:
+            api_response.set_message("Configure reference documents through traceability roots")
+            return api_response.return_bad_request()
         post_fields = self.fields_hashes.copy()
         post_fields.append("action")
         post_fields.remove("default-view")
@@ -3455,7 +3249,6 @@ class Api(Resource):
             request_data["api"],
             request_data["library"],
             request_data["library-version"],
-            request_data["raw-specification-url"],
             request_data["category"],
             "",  # Checksum
             request_data["implementation-file"],
@@ -3535,6 +3328,9 @@ class Api(Resource):
         api_response.set_logger(logger)
         api_response.set_args(request_data)
 
+        if "raw-specification-url" in request_data or "raw_specification_url" in request_data:
+            api_response.set_message("Configure reference documents through traceability roots")
+            return api_response.return_bad_request()
         put_fields = self.fields_hashes.copy()
         put_fields.append("api-id")
         wrong_fields = get_wrong_mandatory_fields(put_fields, request_data)
@@ -3934,7 +3730,6 @@ class ApiNewVersion(Resource):
             api.api,
             api.library,
             new_version,
-            api.raw_specification_url,
             api.category,
             api.checksum,
             api.implementation_file,
@@ -4024,11 +3819,16 @@ class ApiSpecification(Resource):
         api_response.set_logger(logger)
         api_response.set_args(get_query_string_args(request.args))
 
-        spec = get_api_specification(api.raw_specification_url)
+        roots = dbi.session.query(TraceabilityRootModel).filter_by(api_id=api.id).order_by(
+            TraceabilityRootModel.order_index, TraceabilityRootModel.id).all()
+        document = next((root.resolve_work_item(dbi.session) for root in roots
+                         if root.work_item_type == "document"), None)
+        spec = get_api_specification(document.get("url", "")) if document else None
 
         permissions = get_api_user_permissions(api, user, dbi.session)
         ret = api.as_dict()
         ret["raw_specification"] = spec
+        ret["roots"] = [root.as_dict(dbi.session) for root in roots]
         ret["permissions"] = permissions
 
         api_response.set_data(ret)
@@ -4036,7 +3836,7 @@ class ApiSpecification(Resource):
 
 
 def resolve_traceability_root_for_mapping(dbi, api, request_data, section, offset):
-    """Resolve the root for a direct mapping, preserving legacy no-root behavior."""
+    """Resolve a direct mapping to a configured root of the same component."""
     requested_root_id = request_data.get("root-id")
     if requested_root_id not in (None, ""):
         root_id = parse_int(requested_root_id)
@@ -4052,7 +3852,7 @@ def resolve_traceability_root_for_mapping(dbi, api, request_data, section, offse
         TraceabilityRootModel.api_id == api.id
     ).all()
     if not roots:
-        return None, None
+        return None, "Configure a traceability root before mapping work items"
     if len(roots) == 1:
         return roots[0], None
 
@@ -4968,132 +4768,14 @@ class ApiSpecificationsMapping(Resource):
         """
         get api specifications mapping
         """
-        request_data = get_query_string_args(request.args)
-        api_response.set_logger(logger)
-        api_response.set_args(request_data)
-
-        mapped_sections = []
-        unmapped_sections = []
-
-        api_specification = get_api_specification(api.raw_specification_url)
-        if api_specification is None:
-            api_response.set_message("Unable to find the Api Specification")
-            return api_response.return_not_found()
-
-        mapped_sections = [
-            {"section": api_specification, "offset": 0, "coverage": 0, _Ds: [], _TCs: [], _TSs: [], _SRs: [], _Js: []}
-        ]
-
-        ret = {"mapped": mapped_sections, "unmapped": unmapped_sections}
-
-        api_response.set_data(ret)
+        args = get_query_string_args(request.args)
+        matrix = get_root_traceability_sections(dbi, api, args.get("root-id"))
+        api_response.set_data({
+            "mapped": [section for sections in matrix["sections"].values() for section in sections],
+            "unmapped": [item for items in matrix["unmapped"].values() for item in items],
+            "roots": matrix["roots"], "total_coverage": matrix["total_coverage"],
+        })
         return api_response.return_ok()
-
-
-def build_root_dynamic_view(dbi, api, root_id, api_specification):
-    def _group_mappings(mapping_rows, work_item_key, work_item_id_field):
-        """Group mapping rows by work item ID, collecting snippets."""
-        groups = {}
-        for row in mapping_rows:
-            row_dict = row.as_dict(db_session=dbi.session)
-            current_offset = row_dict["offset"]
-            current_section = row_dict["section"]
-            match = (
-                api_specification[current_offset: current_offset + len(current_section)]
-                == current_section
-            )
-            wi_id = row_dict[work_item_key]["id"]
-            snippet = {
-                "section": row_dict["section"],
-                "offset": row_dict["offset"],
-                "relation_id": row_dict["relation_id"],
-                "coverage": row_dict["coverage"],
-                "covered": row_dict.get("covered", row_dict["coverage"]),
-                "match": match,
-                "__tablename__": row_dict["__tablename__"],
-                "root_id": root_id,
-            }
-            if wi_id not in groups:
-                groups[wi_id] = {
-                    work_item_key: row_dict[work_item_key],
-                    "snippets": [],
-                    "created_by": row_dict.get("created_by", ""),
-                }
-                if "version" in row_dict:
-                    groups[wi_id]["version"] = row_dict["version"]
-            groups[wi_id]["snippets"].append(snippet)
-        return list(groups.values())
-
-    sr_rows = (
-        dbi.session.query(ApiSwRequirementModel)
-        .filter(ApiSwRequirementModel.api_id == api.id, ApiSwRequirementModel.root_id == root_id)
-        .order_by(ApiSwRequirementModel.offset.asc())
-        .all()
-    )
-    grouped_srs = _group_mappings(sr_rows, _SR, "sw_requirement_id")
-    for sr_group in grouped_srs:
-        for snippet in sr_group["snippets"]:
-            if snippet["match"]:
-                dummy_srm = {
-                    "relation_id": snippet["relation_id"],
-                    "__tablename__": snippet["__tablename__"],
-                }
-                children = get_sw_requirement_children(dbi, dummy_srm)
-                snippet[_SRs] = children.get(_SRs, [])
-                snippet[_TSs] = children.get(_TSs, [])
-                snippet[_TCs] = children.get(_TCs, [])
-
-    ts_rows = (
-        dbi.session.query(ApiTestSpecificationModel)
-        .filter(ApiTestSpecificationModel.api_id == api.id, ApiTestSpecificationModel.root_id == root_id)
-        .order_by(ApiTestSpecificationModel.offset.asc())
-        .all()
-    )
-    grouped_tss = _group_mappings(ts_rows, _TS, "test_specification_id")
-
-    tc_rows = (
-        dbi.session.query(ApiTestCaseModel)
-        .filter(ApiTestCaseModel.api_id == api.id, ApiTestCaseModel.root_id == root_id)
-        .order_by(ApiTestCaseModel.offset.asc())
-        .all()
-    )
-    grouped_tcs = _group_mappings(tc_rows, _TC, "test_case_id")
-
-    j_rows = (
-        dbi.session.query(ApiJustificationModel)
-        .filter(ApiJustificationModel.api_id == api.id, ApiJustificationModel.root_id == root_id)
-        .order_by(ApiJustificationModel.offset.asc())
-        .all()
-    )
-    grouped_js = _group_mappings(j_rows, _J, "justification_id")
-
-    doc_rows = (
-        dbi.session.query(ApiDocumentModel)
-        .filter(ApiDocumentModel.api_id == api.id, ApiDocumentModel.root_id == root_id)
-        .order_by(ApiDocumentModel.offset.asc())
-        .all()
-    )
-    grouped_docs = _group_mappings(doc_rows, _D, "document_id")
-    for doc_group in grouped_docs:
-        for snippet in doc_group["snippets"]:
-            if snippet["match"]:
-                dummy_dm = {
-                    "relation_id": snippet["relation_id"],
-                    "__tablename__": snippet["__tablename__"],
-                }
-                children = get_document_children(dbi, dummy_dm)
-                snippet[_Ds] = children.get(_Ds, [])
-
-    ret = {
-        "specification": api_specification,
-        _SRs: grouped_srs,
-        _TSs: grouped_tss,
-        _TCs: grouped_tcs,
-        _Js: grouped_js,
-        _Ds: grouped_docs,
-    }
-
-    return ret
 
 
 class ApiDynamicViewMapping(Resource):
@@ -5112,11 +4794,14 @@ class ApiDynamicViewMapping(Resource):
         matrix = get_root_traceability_sections(dbi, api, args.get("root-id"))
         if "root-id" in args and not matrix["roots"]:
             return api_response.return_not_found()
+        if len(matrix["roots"]) == 1 and matrix["roots"][0]["id"] == 0 and not matrix["roots"][0]["available"]:
+            return api_response.return_not_found()
         views = []
         for root in matrix["roots"]:
             item = root.get("work_item") or {}
-            text = get_api_specification(item.get("url", "")) if root["work_item_type"] == "document" else ""
-            view = build_root_dynamic_view(dbi, api, root["id"] or None, text or "")
+            is_document = root["work_item_type"] == "document"
+            text = get_api_specification(item.get("url", "")) if is_document else item.get("title", item.get("description", ""))
+            view = build_root_dynamic_view(dbi, api, root["id"], text or "", is_document)
             view["root"] = root
             view["sections"] = matrix["sections"].get(str(root["id"]), [])
             view["stale_snippets"] = matrix["stale_snippets"].get(str(root["id"]), [])
@@ -5144,43 +4829,13 @@ class ApiJustificationsMapping(Resource):
         """
         get api justifications mapping
         """
-        request_data = get_query_string_args(request.args)
-        api_response.set_logger(logger)
-        api_response.set_args(request_data)
-
-        # undesired_keys = ['section', 'offset']
-
-        api_specification = get_api_specification(api.raw_specification_url)
-        if api_specification is None:
-            api_response.set_message("Unable to find the Api Specification")
-            return api_response.return_not_found()
-
-        justifications = (
-            dbi.session.query(ApiJustificationModel)
-            .filter(ApiJustificationModel.api_id == api.id)
-            .order_by(ApiJustificationModel.offset.asc())
-            .all()
-        )
-        justifications_mapping = [x.as_dict(db_session=dbi.session) for x in justifications]
-
-        mapping = {_A: api.as_dict(), _Js: justifications_mapping}
-
-        for iType in [_Js]:
-            for iMapping in range(len(mapping[iType])):
-                current_offset = mapping[iType][iMapping]["offset"]
-                current_section = mapping[iType][iMapping]["section"]
-                mapping[iType][iMapping]["match"] = (
-                    api_specification[current_offset: current_offset + len(current_section)] == current_section
-                )
-
-        mapped_sections = get_split_sections(api_specification, mapping, [_J])
-        unmapped_sections = [x for x in mapping[_Js] if not x["match"]]
-
-        unmapped_sections = extend_unmapped_sections_for_auto_fix(unmapped_sections, api_specification)
-
-        ret = {"mapped": mapped_sections, "unmapped": unmapped_sections}
-
-        api_response.set_data(ret)
+        args = get_query_string_args(request.args)
+        matrix = get_root_traceability_sections(dbi, api, args.get("root-id"))
+        api_response.set_data({
+            "mapped": [section for sections in matrix["sections"].values() for section in sections],
+            "unmapped": [item for items in matrix["unmapped"].values() for item in items],
+            "roots": matrix["roots"], "total_coverage": matrix["total_coverage"],
+        })
         return api_response.return_ok()
 
     @api_response_decorator
@@ -5451,41 +5106,13 @@ class ApiDocumentsMapping(Resource):
     @check_api_user_read_permission
     def get(self, api: ApiModel = None, user: UserModel = None, dbi: db_orm.DbInterface = None,
             api_response: ApiResponse = None):
-        request_data = get_query_string_args(request.args)
-        api_response.set_logger(logger)
-        api_response.set_args(request_data)
-
-        api_specification = get_api_specification(api.raw_specification_url)
-        if api_specification is None:
-            api_response.set_message("Unable to find the Api Specification")
-            return api_response.return_not_found()
-
-        documents = (
-            dbi.session.query(ApiDocumentModel)
-            .filter(ApiDocumentModel.api_id == api.id)
-            .order_by(ApiDocumentModel.offset.asc())
-            .all()
-        )
-        documents_mapping = [x.as_dict(db_session=dbi.session) for x in documents]
-
-        mapping = {_A: api.as_dict(), _Ds: documents_mapping}
-
-        for iType in [_Ds]:
-            for iMapping in range(len(mapping[iType])):
-                current_offset = mapping[iType][iMapping]["offset"]
-                current_section = mapping[iType][iMapping]["section"]
-                mapping[iType][iMapping]["match"] = (
-                    api_specification[current_offset: current_offset + len(current_section)] == current_section
-                )
-
-        mapped_sections = get_split_sections(api_specification, mapping, [_D])
-        unmapped_sections = [x for x in mapping[_Ds] if not x["match"]]
-
-        unmapped_sections = extend_unmapped_sections_for_auto_fix(unmapped_sections, api_specification)
-
-        ret = {"mapped": mapped_sections, "unmapped": unmapped_sections}
-
-        api_response.set_data(ret)
+        args = get_query_string_args(request.args)
+        matrix = get_root_traceability_sections(dbi, api, args.get("root-id"))
+        api_response.set_data({
+            "mapped": [section for sections in matrix["sections"].values() for section in sections],
+            "unmapped": [item for items in matrix["unmapped"].values() for item in items],
+            "roots": matrix["roots"], "total_coverage": matrix["total_coverage"],
+        })
         return api_response.return_ok()
 
     @api_response_decorator
@@ -9306,7 +8933,6 @@ class UserApis(Resource):
         ret = []
         for current_api in apis:
             current_api_dict = current_api.as_dict()
-            del current_api_dict["raw_specification_url"]
             del current_api_dict["category"]
             del current_api_dict["checksum"]
             del current_api_dict["default_view"]
@@ -12690,8 +12316,7 @@ class CustomActions(Resource):
 def get_root_traceability_sections(dbi, api, selected_root_id=None):
     """Build the traceability matrix independently for each configured root.
 
-    A legacy API without configured roots is represented as one implicit document
-    root, preserving the existing reference-document behavior during migration.
+    Components without roots remain empty until a root is configured.
     """
     root_query = dbi.session.query(TraceabilityRootModel).filter(
         TraceabilityRootModel.api_id == api.id
@@ -12701,7 +12326,7 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
     roots = root_query.order_by(
         TraceabilityRootModel.order_index, TraceabilityRootModel.id
     ).all()
-    root_records = roots if roots else ([None] if selected_root_id in (None, "", 0, "0") else [])
+    root_records = roots
     result_roots = []
     sections_by_root = {}
     unmapped_by_root = {}
@@ -12722,16 +12347,7 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
         root_type = root.work_item_type if root is not None else "document"
         root_item = root.resolve_work_item(dbi.session) if root is not None else None
 
-        if root is None:
-            specification = get_api_specification(api.raw_specification_url)
-            root_data = {
-                "id": 0, "api_id": api.id, "work_item_type": "document",
-                "work_item_id": None, "work_item_version": None,
-                "version_mode": "legacy", "order_index": 0,
-                "work_item": {"url": api.raw_specification_url},
-                "available": specification is not None,
-            }
-        elif root_type == "document":
+        if root_type == "document":
             specification = get_api_specification(root_item.get("url", "")) if root_item else None
             root_data = root.as_dict(dbi.session)
         else:
@@ -12802,6 +12418,15 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
             mapped_section["root"] = root_data
             for index, document_mapping in enumerate(mapped_section[_Ds]):
                 mapped_section[_Ds][index] = get_document_children(dbi, document_mapping)
+            for test_specification_mapping in mapped_section[_TSs]:
+                children = dbi.session.query(TestSpecificationTestCaseModel).filter(
+                    TestSpecificationTestCaseModel.test_specification_mapping_api_id ==
+                    test_specification_mapping["relation_id"]
+                ).all()
+                test_specification_mapping[_TS][_TCs] = [
+                    get_dict_without_keys(child.as_dict(db_session=dbi.session), ["api", "section", "offset"])
+                    for child in children
+                ]
             for index, requirement_mapping in enumerate(mapped_section[_SRs]):
                 mapped_section[_SRs][index] = get_sw_requirement_children(dbi, requirement_mapping)
 
@@ -12924,9 +12549,15 @@ class TraceabilityRoots(Resource):
                     return api_response.return_bad_request()
         dbi.session.query(ApiModel).filter_by(id=api.id).with_for_update().one()
         work_item_type = str(data.get("work-item-type", "")).strip().replace("-", "_")
+        try:
+            if "order-index" in data:
+                traceability_integer(data["order-index"])
+        except (TypeError, ValueError):
+            api_response.set_message("order-index must be a non-negative integer")
+            return api_response.return_bad_request()
         work_item_id = data.get("work-item-id")
         work_item_version = data.get("work-item-version")
-        if work_item_type not in {"api", "document", "justification", "sw_requirement",
+        if work_item_type not in {"document", "justification", "sw_requirement",
                                   "test_specification", "test_case"}:
             api_response.set_message("Unsupported work-item-type")
             return api_response.return_bad_request()
@@ -12964,7 +12595,12 @@ class TraceabilityRoots(Resource):
             if document_data["document-type"] != "file":
                 api_response.set_message("A text root document must use document-type=file")
                 return api_response.return_bad_request()
-            document_offset = parse_int(document_data.get("offset", 0))
+            if not isinstance(document_data.get("section", ""), str):
+                return api_response.return_bad_request()
+            try:
+                document_offset = traceability_integer(document_data.get("offset", 0))
+            except (TypeError, ValueError):
+                return api_response.return_bad_request()
             if document_offset is None or document_offset < 0:
                 api_response.set_message("document offset must be a non-negative integer")
                 return api_response.return_bad_request()
@@ -12993,6 +12629,7 @@ class TraceabilityRoots(Resource):
             history_model.id == work_item_id,
             history_model.version == work_item_version,
         ).first() is None:
+            dbi.session.rollback()
             api_response.set_message("The requested work-item revision does not exist")
             return api_response.return_bad_request()
 

@@ -755,11 +755,12 @@ class SPDXManager:
         This function create SPDX Snippet class describing snippet of the reference document
         """
         root_file = getattr(self, "_root_files", {}).get((mapping.api_id, mapping.root_id))
-        if root_file is not None:
-            spdx_api_ref_doc_file = root_file
-            root = dbsession.get(TraceabilityRootModel, mapping.root_id)
-            if root.work_item_type != "document":
-                return root_file
+        if root_file is None:
+            raise ValueError(f"Mapping {mapping.id} has no exported traceability root")
+        spdx_api_ref_doc_file = root_file
+        root = dbsession.get(TraceabilityRootModel, mapping.root_id)
+        if root.work_item_type != "document":
+            return root_file
         mapping_to_id_prefix = ""
 
         if isinstance(mapping, ApiDocumentModel):
@@ -896,39 +897,9 @@ class SPDXManager:
             ))
             self.addRelationship(from_element=file_api, to=[root_file],
                                  relationship_type=SpdxRelationshipType.HAS_DOCUMENTATION)
-        # Reference Document
-        file_api_ref_doc_id = f"spdx:file:basil:api:reference-document:{api_dict['id']}"
-        file_api_ref_doc_dict = {"url": api.raw_specification_url, "content": ""}
-        file_api_ref_doc_hash = self.make_hash_object(data_dict=file_api_ref_doc_dict)
-        file_api_ref_doc = SPDXFile(
-            spdx_id=file_api_ref_doc_id,
-            name=api.raw_specification_url,
-            comment=f"BASIL Reference Document for Software Component {api.api}",
-            description=f"BASIL Reference Document for Software Component {api.api} of library {api.library}",
-            purpose="specification",
-            copyright_text="",
-            verified_using=[file_api_ref_doc_hash],
-            creation_info=creation_info,
-        )
-
-        file_api_ref_doc_annotation = SPDXAnnotation(
-            spdx_id=f"spdx:annotation:basil:api:reference-document:{api_dict['id']}",
-            name=f"Annotation for BASIL Reference Document for API {api.api} with url {api.raw_specification_url}",
-            subject=file_api_ref_doc,
-            object=file_api_ref_doc_dict,
-            creation_info=creation_info,
-        )
-
         self.add_to_sbom(file_api)
         self.add_to_sbom(file_api_annotation)
-
-        self.add_to_sbom(file_api_ref_doc)
-        self.add_to_sbom(file_api_ref_doc_annotation)
-
-        self.addRelationship(
-            from_element=file_api, to=[file_api_ref_doc], relationship_type=SpdxRelationshipType.HAS_DOCUMENTATION
-        )
-
+        file_api_ref_doc = None
         self.addApiSwRequirements(spdx_api=file_api, spdx_api_ref_doc=file_api_ref_doc, api=api, dbsession=dbsession)
 
         self.addApiTestSpecifications(

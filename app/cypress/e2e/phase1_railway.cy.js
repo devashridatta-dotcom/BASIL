@@ -11,6 +11,7 @@ describe('Phase 1 railway roots and versioned safety assertions', () => {
       api: 'Railway braking supervision ' + Date.now(),
       library: 'phase1-railway'
     }
+    delete component.raw_specification_url
     let documentId
     let assertionId
     cy.login_admin()

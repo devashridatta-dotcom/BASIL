@@ -41,8 +41,10 @@ export const ManageRootsModal: React.FunctionComponent<{
   onClose: () => void
   loadMappingData: (mode: any) => void
   onRootsChanged: () => void
-}> = ({ api, isOpen, onClose, loadMappingData, onRootsChanged }) => {
+  onAssignSnippet?: (root: Root, snippet: any, type: string) => void
+}> = ({ api, isOpen, onClose, loadMappingData, onRootsChanged, onAssignSnippet }) => {
   const auth = useAuth()
+  const [assignType, setAssignType] = React.useState('sw-requirement')
   const [search, setSearch] = React.useState('')
   const [candidates, setCandidates] = React.useState<any[]>([])
   const [revisions, setRevisions] = React.useState<any[]>([])
@@ -541,6 +543,15 @@ export const ManageRootsModal: React.FunctionComponent<{
                 <p>{snippet.section}</p>
                 {snippet.match ? <Label color='green'>Current</Label> : <Label color='red'>Stale document text</Label>}
               </FlexItem>
+              {onAssignSnippet && <FlexItem>
+                <FormSelect aria-label='Work-item type for snippet assignment' value={assignType}
+                  onChange={(_event, value) => setAssignType(value)}>
+                  {['sw-requirement', 'test-specification', 'test-case', 'document', 'justification'].map((type) =>
+                    <FormSelectOption key={type} value={type} label={type} />)}
+                </FormSelect>
+                <Button size='sm' isDisabled={!canWrite || !snippet.match}
+                  onClick={() => onAssignSnippet(snippetRoot, snippet, assignType)}>Assign work item to snippet</Button>
+              </FlexItem>}
               <FlexItem>
                 <Button size='sm' variant='secondary' onClick={() => editSnippet(snippet)}>
                   Edit

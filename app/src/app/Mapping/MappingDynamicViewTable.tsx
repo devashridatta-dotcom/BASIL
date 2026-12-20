@@ -39,6 +39,7 @@ import { useAuth } from '../User/AuthProvider'
 export interface MappingDynamicViewTableProps {
   api
   dynamicViewData
+  onSelectRoot?: (rootId: string) => void
   setDocModalInfo
   setTsModalInfo
   setTcModalInfo
@@ -1748,7 +1749,7 @@ const MappingDynamicViewTable: React.FunctionComponent<MappingDynamicViewTablePr
   const views = props.dynamicViewData?.root_views
   if (!Array.isArray(views)) return <SingleRootDynamicViewTable {...props} />
   return <>{views.map((view) => (
-    <section key={view.root.id} data-traceability-root={view.root.id}>
+    <section key={view.root.id} data-traceability-root={view.root.id} onClickCapture={() => props.onSelectRoot?.(String(view.root.id))}>
       <h3>{view.root.work_item?.title || view.root.work_item?.description || 'Traceability root'} · {view.root.version_mode}</h3>
       {(view.sections || []).filter((section) => (section.snippets || []).length > 0 &&
         !['sw_requirements', 'test_specifications', 'test_cases', 'justifications', 'documents'].some((key) => section[key]?.length))

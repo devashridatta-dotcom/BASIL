@@ -34,7 +34,10 @@ export const SectionForm: React.FunctionComponent<SectionFormProps> = ({
   const [sectionValue, setSectionValue] = React.useState(modalSection == undefined ? '' : modalSection)
   const [validatedSectionValue, setValidatedSectionValue] = React.useState<Constants.validate>('error')
 
+  const previousRoot = React.useRef(rootId)
   React.useEffect(() => {
+    const rootChanged = previousRoot.current !== rootId
+    previousRoot.current = rootId
     if (!rootId) {
       setRawSpecification(api?.raw_specification || '')
       return
@@ -47,16 +50,23 @@ export const SectionForm: React.FunctionComponent<SectionFormProps> = ({
       .then((response) => response.json())
       .then((data) => {
         setRawSpecification(data.raw_specification || '\u200b')
-        setSectionValue('')
-        setOffsetValue(0)
-        setModalSection('')
-        setModalOffset(0)
+        if (rootChanged) {
+          setSectionValue('')
+          setOffsetValue(0)
+          setModalSection('')
+          setModalOffset(0)
+        }
       })
       .catch(() => setRawSpecification('\u200b'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rootId, api?.id, auth.userId, auth.token])
 
   const [offsetValue, setOffsetValue] = React.useState(modalOffset == undefined ? 0 : modalOffset)
+  React.useEffect(() => {
+    setSectionValue(modalSection || '')
+    setOffsetValue(modalOffset ?? 0)
+  }, [modalSection, modalOffset])
+
   const [validatedOffsetValue, setValidatedOffsetValue] = React.useState<Constants.validate>('error')
 
   React.useEffect(() => {

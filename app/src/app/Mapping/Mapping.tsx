@@ -167,7 +167,7 @@ const Mapping: React.FunctionComponent = () => {
   }, [mappingViewSelectValue])
 
   React.useEffect(() => {
-    if (selectedRootId && mappingViewSelectValue) {
+    if (mappingViewSelectValue) {
       loadMappingData(Constants.force_reload)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
