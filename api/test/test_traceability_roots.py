@@ -217,3 +217,34 @@ def test_root_traceability_engine_seeds_snippet_boundaries_and_scopes_mappings(
     })
     assert response.status_code == HTTPStatus.OK
     assert str(root.id) in response.json["sections"]
+
+
+
+def test_api_mapping_post_persists_explicit_root_id(
+    client, client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    auth = _auth(user_authentication)
+    root_response = client.post("/mapping/roots", json={
+        **auth, "api-id": api.id, "work-item-type": "document",
+        "work-item-id": document.id,
+    })
+    assert root_response.status_code == HTTPStatus.CREATED
+    root_id = root_response.json["id"]
+
+    response = client.post("/mapping/api/sw-requirements", json={
+        **auth,
+        "api-id": api.id,
+        "root-id": root_id,
+        "sw-requirement": {
+            "title": "API-created root mapping",
+            "description": "This requirement belongs to the selected document root.",
+        },
+        "section": "Railway safety requirement section.",
+        "offset": 0,
+        "coverage": 100,
+    })
+    assert response.status_code == HTTPStatus.CREATED
+    mapping = client_db.session.query(ApiSwRequirementModel).filter_by(
+        api_id=api.id, root_id=root_id).one()
+    assert mapping.root_id == root_id
