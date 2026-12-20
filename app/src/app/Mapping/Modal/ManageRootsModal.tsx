@@ -22,7 +22,8 @@ export const ManageRootsModal: React.FunctionComponent<{
   isOpen: boolean
   onClose: () => void
   loadMappingData: (mode: any) => void
-}> = ({ api, isOpen, onClose, loadMappingData }) => {
+  onRootsChanged: () => void
+}> = ({ api, isOpen, onClose, loadMappingData, onRootsChanged }) => {
   const auth = useAuth()
   const [roots, setRoots] = React.useState<Root[]>([])
   const [workItemType, setWorkItemType] = React.useState('document')
@@ -99,6 +100,7 @@ export const ManageRootsModal: React.FunctionComponent<{
       setDocumentTitle('')
       setDocumentUrl('')
       await refresh()
+      onRootsChanged()
       loadMappingData(Constants.force_reload)
     } catch (e) {
       setIsError(true)
