@@ -25,6 +25,7 @@ import { Switch } from '@patternfly/react-core'
 import { MappingViewSelect } from './MappingViewSelect'
 import { LeavesProgressBar } from '../Custom/LeavesProgressBar'
 import { parseMappingTableName } from '@app/Custom/commentMention'
+import { SafetyAssertionManager } from './SafetyAssertionManager'
 
 export interface MappingPageSectionProps {
   mappingData
@@ -56,6 +57,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
   setModalNotificationMessage
 }: MappingPageSectionProps) => {
   const auth = useAuth()
+  const [safetyAssertionManagerOpen, setSafetyAssertionManagerOpen] = React.useState(false)
   const [modalAction, setModalAction] = React.useState('')
   const [modalVerb, setModalVerb] = React.useState('')
   // eslint-disable-next-line  @typescript-eslint/no-explicit-any
@@ -631,9 +633,17 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
               ) : (
                 ''
               )}
+              {auth.isLogged() && (
+                <FlexItem>
+                  <Button variant='secondary' id='btn-safety-assertions'
+                    onClick={() => setSafetyAssertionManagerOpen(true)}>Safety Assertions</Button>
+                </FlexItem>
+              )}
             </Flex>
           </CardBody>
         </Card>
+        <SafetyAssertionManager isOpen={safetyAssertionManagerOpen}
+          onClose={() => setSafetyAssertionManagerOpen(false)} />
         <Card>
           <CardBody>
             <Flex>
