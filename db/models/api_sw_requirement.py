@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 from db.models.api import ApiModel
 from db.models.db_base import Base
 from db.models.user import UserModel
@@ -16,6 +17,7 @@ class ApiSwRequirementModel(Base):
     extend_existing = True
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
+    root_id: Mapped[Optional[int]] = mapped_column(ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=True)
     api: Mapped["ApiModel"] = relationship("ApiModel", foreign_keys="ApiSwRequirementModel.api_id")
     sw_requirement_id: Mapped[int] = mapped_column(ForeignKey("sw_requirements.id", ondelete="CASCADE"))
     sw_requirement: Mapped["SwRequirementModel"] = relationship("SwRequirementModel",
@@ -32,9 +34,10 @@ class ApiSwRequirementModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
-    def __init__(self, api, sw_requirement, section, offset, coverage, created_by):
+    def __init__(self, api, sw_requirement, section, offset, coverage, created_by, root_id=None):
         self.api = api
         self.api_id = api.id
+        self.root_id = root_id
         self.sw_requirement = sw_requirement
         self.sw_requirement_id = sw_requirement.id
         self.section = section
@@ -110,6 +113,7 @@ class ApiSwRequirementModel(Base):
     def as_dict(self, full_data=False, db_session=None):
         _dict = {'sw_requirement': self.sw_requirement.as_dict(full_data=full_data, db_session=db_session),
                  'relation_id': self.id,
+                 'root_id': self.root_id,
                  'section': self.section,
                  'offset': self.offset,
                  'direct': True,
@@ -240,6 +244,7 @@ def receive_after_update(mapper, connection, target):
         insert_query = insert(ApiSwRequirementHistoryModel).values(
             id=target.id,
             api_id=target.api_id,
+            root_id=target.root_id,
             sw_requirement_id=target.sw_requirement_id,
             section=target.section,
             offset=target.offset,
@@ -280,6 +285,7 @@ class ApiSwRequirementHistoryModel(Base):
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     id: Mapped[int] = mapped_column(Integer())
     api_id: Mapped[int] = mapped_column(Integer())
+    root_id: Mapped[Optional[int]] = mapped_column(Integer(), nullable=True)
     sw_requirement_id: Mapped[int] = mapped_column(Integer())
     section: Mapped[str] = mapped_column(String())
     offset: Mapped[int] = mapped_column(Integer())
