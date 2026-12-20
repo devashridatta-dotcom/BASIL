@@ -178,6 +178,7 @@ def receive_after_insert(mapper, connection, target):
     insert_query = insert(ApiDocumentHistoryModel).values(
         id=target.id,
         api_id=target.api_id,
+            root_id=target.root_id,
         document_id=target.document_id,
         section=target.section,
         offset=target.offset,
