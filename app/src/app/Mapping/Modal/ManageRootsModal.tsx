@@ -194,7 +194,7 @@ export const ManageRootsModal: React.FunctionComponent<{
           </FlexItem>
           <FlexItem>
             <Button onClick={addRoot}
-              isDisabled={workItemType === 'document' && !workItemId.trim() && (!documentTitle.trim() || !documentUrl.trim())}>
+              isDisabled={!workItemId.trim() && !(workItemType === 'document' && documentTitle.trim() && documentUrl.trim())}>
               Add root
             </Button>
           </FlexItem>
