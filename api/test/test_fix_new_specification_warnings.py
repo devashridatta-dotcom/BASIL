@@ -37,7 +37,6 @@ _ORIGINAL_SPEC = f'HEADER {_SECTION_A} {_SECTION_B} {_SECTION_C} {_SECTION_D} {_
 _SHIFTED_SPEC = f'NEW_HEADER {_SECTION_A} {_SECTION_B} {_SECTION_C} {_SECTION_D} {_SECTION_E} FOOTER'
 
 
-
 def _query_args(authentication, component_id):
     return {
         "id": component_id, "user-id": authentication.json["id"],

@@ -869,13 +869,9 @@ def get_split_sections(_specification, _mapping, _work_item_types, _seed_snippet
     ]
 
     for snippet in (_seed_snippets or []):
-        seed = {
-            "section": snippet["section"],
-            "offset": snippet["offset"],
-            "coverage": 0,
-            "covered": 0,
-            "gap": 100,
-        }
+        # Keep identity and revision metadata when adding persistent boundaries.
+        seed = dict(snippet)
+        seed.update({"coverage": 0, "covered": 0, "gap": 100})
         mapped_sections = split_section(mapped_sections, seed, "snippet")
 
     for iWIT in range(len(_work_item_types)):
@@ -3858,10 +3854,6 @@ class ApiNewVersion(Resource):
         - Clone all the work items of the software component to the new version (without the test runs)
         - Return the new software component object as dictionary
         """
-        if not isinstance(user, UserModel):
-            return api_response.return_unauthorized()
-        if user.role not in USER_ROLES_WRITE_PERMISSIONS:
-            return api_response.return_forbidden_write()
         request_data = request.get_json(force=True)
         api_response.set_logger(logger)
         api_response.set_args(request_data)
@@ -3873,6 +3865,11 @@ class ApiNewVersion(Resource):
         if len(wrong_fields) > 0:
             api_response.set_missing_fields(wrong_fields)
             return api_response.return_bad_request_missing_fields()
+
+        if not isinstance(user, UserModel):
+            return api_response.return_unauthorized()
+        if user.role not in USER_ROLES_WRITE_PERMISSIONS:
+            return api_response.return_forbidden_write()
 
         new_version = request_data["new-version"]
 

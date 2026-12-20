@@ -94,7 +94,8 @@ def test_component_copy_requires_a_writer_account_and_source_read_permission(
         component.read_denials = f"[{reader_authentication.json['id']}]"
         client_db.session.commit()
     credentials = {
-        "anonymous": {}, "guest": _auth(guest_authentication),
+        "anonymous": {"user-id": user_authentication.json["id"], "token": "invalid-token"},
+        "guest": _auth(guest_authentication),
         "private-reader": _auth(reader_authentication),
     }[actor]
     if operation == "new-version":
