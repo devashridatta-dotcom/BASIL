@@ -158,7 +158,7 @@ export const ManageRootsModal: React.FunctionComponent<{
       'order-index': Number(orderIndex)
     }
     if (workItemType === 'document' && !workItemId.trim()) {
-      payload.work-item = {
+      payload['work-item'] = {
         title: documentTitle,
         description: 'Traceability root document',
         'document-type': 'file',

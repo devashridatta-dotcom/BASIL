@@ -242,7 +242,7 @@ jobs:
       - name: Install app dependencies and cypress-fail-fast (CI only)
         run: |
           npm ci
-          npm install --no-save cypress-fail-fast@7.1.1
+          npm install --no-save cypress-fail-fast@8.2.0
         working-directory: ./app
 
       - name: Cypress E2E Testing Chrome

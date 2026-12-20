@@ -80,8 +80,9 @@ def _safety_assertion_before_delete(mapper, connection, target):
 class SafetyAssertionHistoryModel(Base):
     """Immutable snapshots of each saved assertion revision."""
     __tablename__ = "safety_assertions_history"
-    __table_args__ = (UniqueConstraint("assertion_id", "version",
-                                      name="uq_safety_assertion_version"),)
+    __table_args__ = (
+        UniqueConstraint("assertion_id", "version", name="uq_safety_assertion_version"),
+    )
     extend_existing = True
 
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)

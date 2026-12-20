@@ -4038,7 +4038,8 @@ class ApiTestSpecificationsMapping(Resource):
             dbi.session.add(new_test_specification_mapping_api)
 
         root, root_error = resolve_traceability_root_for_mapping(
-            dbi, api, request_data, new_test_specification_mapping_api.section, new_test_specification_mapping_api.offset,
+            dbi, api, request_data,
+            new_test_specification_mapping_api.section, new_test_specification_mapping_api.offset,
         )
         if root_error:
             api_response.set_message(root_error)
@@ -12536,8 +12537,6 @@ class CustomActions(Resource):
         return api_response.return_ok()
 
 
-
-
 def get_root_traceability_sections(dbi, api, selected_root_id=None):
     """Build the traceability matrix independently for each configured root.
 
@@ -12732,7 +12731,8 @@ class TraceabilityRoots(Resource):
                 return api_response.return_bad_request()
             required_document_fields = ("title", "description", "document-type", "spdx-relation", "url")
             if any(field not in document_data for field in required_document_fields):
-                api_response.set_message("The new document requires title, description, document-type, spdx-relation and url")
+                api_response.set_message(
+                    "The new document requires title, description, document-type, spdx-relation and url")
                 return api_response.return_bad_request()
             document_offset = parse_int(document_data.get("offset", 0))
             if document_offset is None or document_offset < 0:
@@ -13077,6 +13077,7 @@ class TraceabilitySnippets(Resource):
         dbi.session.commit()
         return api_response.return_ok()
 
+
 class SafetyAssertions(Resource):
     route = "/safety-assertions"
 
@@ -13326,7 +13327,8 @@ class SafetyAssertionWorkItems(Resource):
         version = data.get("safety_assertion_version", assertion.current_version(dbi.session))
         if dbi.session.query(SafetyAssertionHistoryModel).filter(
             SafetyAssertionHistoryModel.assertion_id == assertion_id,
-            SafetyAssertionHistoryModel.version == version).first() is None:
+            SafetyAssertionHistoryModel.version == version
+        ).first() is None:
             api_response.set_message("The requested assertion version does not exist")
             return api_response.return_bad_request()
         link = SafetyAssertionWorkItemModel(

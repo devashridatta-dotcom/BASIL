@@ -44,8 +44,8 @@ export const MappingSwRequirementModal: React.FunctionComponent<MappingSwRequire
   modalDescription = '',
   api,
   setModalOffset,
-  setModalSection
-  rootId,
+  setModalSection,
+  rootId
 }: MappingSwRequirementModalProps) => {
   const [isModalOpen, setIsModalOpen] = React.useState(false)
   const [swRequirements, setSwRequirements] = React.useState([])

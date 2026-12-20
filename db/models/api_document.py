@@ -17,7 +17,8 @@ class ApiDocumentModel(Base):
     extend_existing = True
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
-    root_id: Mapped[Optional[int]] = mapped_column(ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=True)
+    root_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=True)
     api: Mapped["ApiModel"] = relationship("ApiModel", foreign_keys="ApiDocumentModel.api_id")
     document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
     document: Mapped["DocumentModel"] = relationship("DocumentModel",
@@ -161,7 +162,7 @@ def receive_after_update(mapper, connection, target):
         insert_query = insert(ApiDocumentHistoryModel).values(
             id=target.id,
             api_id=target.api_id,
-            root_id=target.root_id,
+        root_id=target.root_id,
             document_id=target.document_id,
             section=target.section,
             offset=target.offset,
@@ -178,7 +179,7 @@ def receive_after_insert(mapper, connection, target):
     insert_query = insert(ApiDocumentHistoryModel).values(
         id=target.id,
         api_id=target.api_id,
-            root_id=target.root_id,
+        root_id=target.root_id,
         document_id=target.document_id,
         section=target.section,
         offset=target.offset,
@@ -203,7 +204,8 @@ class ApiDocumentHistoryModel(Base):
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     id: Mapped[int] = mapped_column(Integer())
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
-    root_id: Mapped[Optional[int]] = mapped_column(ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=True)
+    root_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=True)
     document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
     section: Mapped[str] = mapped_column(String())
     offset: Mapped[int] = mapped_column(Integer())

@@ -43,8 +43,8 @@ export const MappingTestSpecificationModal: React.FunctionComponent<MappingTestS
   parentType,
   parentRelatedToType,
   setModalOffset,
-  setModalSection
-  rootId,
+  setModalSection,
+  rootId
 }: MappingTestSpecificationModalProps) => {
   const [isModalOpen, setIsModalOpen] = React.useState(false)
   const [testSpecifications, setTestSpecifications] = React.useState([])

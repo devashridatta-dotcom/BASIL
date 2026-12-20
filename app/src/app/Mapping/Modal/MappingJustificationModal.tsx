@@ -20,8 +20,8 @@ export const MappingJustificationModal: React.FunctionComponent<MappingModalProp
   modalDescription = '',
   parentData,
   loadMappingData,
-  api
-  rootId,
+  api,
+  rootId
 }: MappingModalProps) => {
   const [isModalOpen, setIsModalOpen] = React.useState(false)
 

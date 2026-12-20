@@ -23,8 +23,8 @@ export const MappingDocumentModal: React.FunctionComponent<MappingModalProps> = 
   parentRelatedToType,
   parentType,
   loadMappingData,
-  api
-  rootId,
+  api,
+  rootId
 }: MappingModalProps) => {
   const [isModalOpen, setIsModalOpen] = React.useState(false)
 

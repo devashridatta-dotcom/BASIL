@@ -17,7 +17,8 @@ class ApiSwRequirementModel(Base):
     extend_existing = True
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
-    root_id: Mapped[Optional[int]] = mapped_column(ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=True)
+    root_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("traceability_roots.id", ondelete="CASCADE"), nullable=True)
     api: Mapped["ApiModel"] = relationship("ApiModel", foreign_keys="ApiSwRequirementModel.api_id")
     sw_requirement_id: Mapped[int] = mapped_column(ForeignKey("sw_requirements.id", ondelete="CASCADE"))
     sw_requirement: Mapped["SwRequirementModel"] = relationship("SwRequirementModel",
@@ -244,7 +245,7 @@ def receive_after_update(mapper, connection, target):
         insert_query = insert(ApiSwRequirementHistoryModel).values(
             id=target.id,
             api_id=target.api_id,
-            root_id=target.root_id,
+        root_id=target.root_id,
             sw_requirement_id=target.sw_requirement_id,
             section=target.section,
             offset=target.offset,
@@ -261,7 +262,7 @@ def receive_after_insert(mapper, connection, target):
     insert_query = insert(ApiSwRequirementHistoryModel).values(
         id=target.id,
         api_id=target.api_id,
-            root_id=target.root_id,
+        root_id=target.root_id,
         sw_requirement_id=target.sw_requirement_id,
         section=target.section,
         offset=target.offset,

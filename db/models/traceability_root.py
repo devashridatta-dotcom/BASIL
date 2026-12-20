@@ -23,8 +23,10 @@ class TraceabilityRootModel(Base):
     the root to an immutable row in the corresponding work-item history table.
     """
     __tablename__ = "traceability_roots"
-    __table_args__ = (UniqueConstraint("api_id", "work_item_type", "work_item_id", "work_item_version",
-                                      name="uq_traceability_root_work_item_revision"),)
+    __table_args__ = (
+        UniqueConstraint("api_id", "work_item_type", "work_item_id", "work_item_version",
+                         name="uq_traceability_root_work_item_revision"),
+    )
     extend_existing = True
 
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)

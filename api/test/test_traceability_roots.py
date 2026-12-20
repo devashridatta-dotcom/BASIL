@@ -117,7 +117,6 @@ def test_document_root_specification_and_versioned_snippets(
     assert response.status_code == HTTPStatus.OK
 
 
-
 def test_mapping_can_be_scoped_to_a_traceability_root(
     client_db, user_authentication, tmp_path
 ):
@@ -143,7 +142,6 @@ def test_mapping_can_be_scoped_to_a_traceability_root(
     history = client_db.session.query(ApiSwRequirementHistoryModel).filter_by(
         id=mapping.id).one()
     assert history.root_id == root.id
-
 
 
 def test_root_and_snippet_delete_guards_preserve_mapped_sections(
@@ -178,7 +176,6 @@ def test_root_and_snippet_delete_guards_preserve_mapped_sections(
         **auth, "api-id": api.id, "root-id": root.id,
     })
     assert response.status_code == HTTPStatus.CONFLICT
-
 
 
 def test_root_traceability_engine_seeds_snippet_boundaries_and_scopes_mappings(
@@ -220,7 +217,6 @@ def test_root_traceability_engine_seeds_snippet_boundaries_and_scopes_mappings(
     assert str(root.id) in response.json["sections"]
 
 
-
 def test_api_mapping_post_persists_explicit_root_id(
     client, client_db, user_authentication, tmp_path
 ):
@@ -249,7 +245,6 @@ def test_api_mapping_post_persists_explicit_root_id(
     mapping = client_db.session.query(ApiSwRequirementModel).filter_by(
         api_id=api.id, root_id=root_id).one()
     assert mapping.root_id == root_id
-
 
 
 def test_external_document_changes_mark_existing_snippets_stale(

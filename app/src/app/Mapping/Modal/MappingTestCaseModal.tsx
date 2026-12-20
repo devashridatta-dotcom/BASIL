@@ -44,8 +44,8 @@ export const MappingTestCaseModal: React.FunctionComponent<MappingTestCaseModalP
   modalDescription = '',
   api,
   setModalOffset,
-  setModalSection
-  rootId,
+  setModalSection,
+  rootId
 }: MappingTestCaseModalProps) => {
   const [isModalOpen, setIsModalOpen] = React.useState(false)
   const [testCases, setTestCases] = React.useState([])
