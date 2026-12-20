@@ -117,7 +117,9 @@ def test_root_preflight_does_not_require_a_json_request_body(client):
     assert response.status_code == HTTPStatus.OK
 
 
-@pytest.mark.parametrize("item_type", ["document", "sw-requirement", "test-specification", "test-case", "justification"])
+@pytest.mark.parametrize("item_type", [
+    "document", "sw-requirement", "test-specification", "test-case", "justification",
+])
 def test_every_root_type_supports_owner_crud_and_rejects_other_actors(
     client, client_db, user_authentication, reader_authentication, guest_authentication, tmp_path, item_type
 ):

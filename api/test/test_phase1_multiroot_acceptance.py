@@ -184,3 +184,45 @@ def test_spdx_ranges_use_inclusive_utf8_byte_offsets(client_db, user_authenticat
                    and item.from_file.spdx_id.endswith(f":root:{roots[0].id}"))
     assert snippet.byte_range.beginIntegerRange == 6
     assert snippet.byte_range.endIntegerRange == 10
+
+
+def test_actual_mapping_endpoint_allows_same_item_and_range_in_distinct_roots(
+    client, client_db, user_authentication, tmp_path
+):
+    auth, _, component, roots, mappings, _ = _context(client_db, user_authentication, tmp_path)
+    additional = client.post("/mapping/roots", json={
+        **auth, "api-id": component.id, "work-item-type": "document",
+        "work-item-id": roots[0].work_item_id, "work-item-version": "latest",
+    })
+    assert additional.status_code == HTTPStatus.CREATED
+    root_id = additional.json["id"]
+    response = client.post("/mapping/api/sw-requirements", json={
+        **auth, "api-id": component.id, "root-id": root_id, "section": "alpha", "offset": 0, "coverage": 100,
+        "sw-requirement": {"id": mappings[0].sw_requirement_id},
+    })
+    assert response.status_code == HTTPStatus.CREATED
+    assert response.json["root_id"] == root_id and response.json["version"] == "1.1"
+    assert client.post("/mapping/api/sw-requirements", json={
+        **auth, "api-id": component.id, "root-id": root_id, "section": "alpha", "offset": 0, "coverage": 100,
+        "sw-requirement": {"id": mappings[0].sw_requirement_id},
+    }).status_code == HTTPStatus.CONFLICT
+    client_db.session.expire_all()
+    assert client_db.session.query(ApiSwRequirementModel).filter_by(api_id=component.id).count() == 3
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_direct_mapping_cannot_be_changed_through_another_component_or_root(
+    client, client_db, user_authentication, tmp_path, method
+):
+    auth, _, component, roots, mappings, _ = _context(client_db, user_authentication, tmp_path)
+    other = _context(client_db, user_authentication, tmp_path)[2]
+    base = {**auth, "relation-id": mappings[0].id, "section": "alpha", "offset": 0, "coverage": 0,
+            "sw-requirement": {"id": mappings[0].sw_requirement_id}}
+    response = client.open("/mapping/api/sw-requirements", method=method, json={**base, "api-id": other.id})
+    assert response.status_code == HTTPStatus.NOT_FOUND
+    wrong_root = client.open("/mapping/api/sw-requirements", method=method, json={
+        **base, "api-id": component.id, "root-id": roots[1].id,
+    })
+    assert wrong_root.status_code == HTTPStatus.CONFLICT
+    client_db.session.expire_all()
+    assert client_db.session.get(ApiSwRequirementModel, mappings[0].id).coverage == 100

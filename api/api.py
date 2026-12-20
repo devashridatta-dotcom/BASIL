@@ -3845,8 +3845,9 @@ def resolve_traceability_root_for_mapping(dbi, api, request_data, section, offse
     with dbi.session.no_autoflush:
         requested_root_id = request_data.get("root-id")
         if requested_root_id not in (None, ""):
-            root_id = parse_int(requested_root_id)
-            if root_id is None:
+            try:
+                root_id = traceability_integer(requested_root_id, 1)
+            except (TypeError, ValueError):
                 return None, "root-id must be a positive integer"
             root = dbi.session.query(TraceabilityRootModel).filter(
                 TraceabilityRootModel.id == root_id,
@@ -3923,6 +3924,13 @@ class ApiTestSpecificationsMapping(Resource):
         offset = request_data["offset"]
         coverage = request_data["coverage"]
 
+        root, root_error = resolve_traceability_root_for_mapping(
+            dbi, api, request_data, request_data["section"], request_data["offset"],
+        )
+        if root_error:
+            api_response.set_message(root_error)
+            return api_response.return_conflict()
+
         if "id" not in request_data["test-specification"].keys():
             # Create a new one
             # `status` field should be skipped because a default is assigned in the model
@@ -3965,6 +3973,7 @@ class ApiTestSpecificationsMapping(Resource):
             # Check for existing mapping
             existing_tss_mapping = dbi.session.query(ApiTestSpecificationModel).filter(
                 ApiTestSpecificationModel.api_id == api.id).filter(
+                    ApiTestSpecificationModel.root_id == root.id).filter(
                     ApiTestSpecificationModel.test_specification_id == id).filter(
                         ApiTestSpecificationModel.section == section).filter(
                             ApiTestSpecificationModel.offset == offset).all()
@@ -3985,15 +3994,7 @@ class ApiTestSpecificationsMapping(Resource):
             )
             dbi.session.add(new_test_specification_mapping_root)
 
-        root, root_error = resolve_traceability_root_for_mapping(
-            dbi, api, request_data,
-            new_test_specification_mapping_root.section, new_test_specification_mapping_root.offset,
-        )
-        if root_error:
-            api_response.set_message(root_error)
-            return api_response.return_conflict()
-        if root is not None:
-            new_test_specification_mapping_root.root_id = root.id
+        new_test_specification_mapping_root.root_id = root.id
 
         dbi.session.commit()  # To have the id
 
@@ -4224,6 +4225,13 @@ class ApiTestCasesMapping(Resource):
         offset = request_data["offset"]
         coverage = request_data["coverage"]
 
+        root, root_error = resolve_traceability_root_for_mapping(
+            dbi, api, request_data, request_data["section"], request_data["offset"],
+        )
+        if root_error:
+            api_response.set_message(root_error)
+            return api_response.return_conflict()
+
         if "id" not in request_data["test-case"].keys():
             # Create a new one
             # `status` field should be skipped because a default is assigned in the model
@@ -4268,6 +4276,7 @@ class ApiTestCasesMapping(Resource):
             # Check for existing mapping
             existing_tcs_mapping = dbi.session.query(ApiTestCaseModel).filter(
                 ApiTestCaseModel.api_id == api.id).filter(
+                    ApiTestCaseModel.root_id == root.id).filter(
                     ApiTestCaseModel.test_case_id == id).filter(
                         ApiTestCaseModel.section == section).filter(
                             ApiTestCaseModel.offset == offset).all()
@@ -4285,14 +4294,7 @@ class ApiTestCasesMapping(Resource):
 
             dbi.session.add(new_test_case_mapping_root)
 
-        root, root_error = resolve_traceability_root_for_mapping(
-            dbi, api, request_data, new_test_case_mapping_root.section, new_test_case_mapping_root.offset,
-        )
-        if root_error:
-            api_response.set_message(root_error)
-            return api_response.return_conflict()
-        if root is not None:
-            new_test_case_mapping_root.root_id = root.id
+        new_test_case_mapping_root.root_id = root.id
 
         dbi.session.commit()  # To have the id
 
@@ -4980,6 +4982,13 @@ class ApiJustificationsMapping(Resource):
         offset = request_data["offset"]
         coverage = request_data["coverage"]
 
+        root, root_error = resolve_traceability_root_for_mapping(
+            dbi, api, request_data, request_data["section"], request_data["offset"],
+        )
+        if root_error:
+            api_response.set_message(root_error)
+            return api_response.return_conflict()
+
         if "id" not in request_data["justification"].keys():
             description = request_data["justification"]["description"]
 
@@ -5005,6 +5014,7 @@ class ApiJustificationsMapping(Resource):
             #  Check for existing mapping
             existing_js_mapping = dbi.session.query(ApiJustificationModel).filter(
                 ApiJustificationModel.api_id == api.id).filter(
+                    ApiJustificationModel.root_id == root.id).filter(
                     ApiJustificationModel.justification_id == id).filter(
                         ApiJustificationModel.section == section).filter(
                             ApiJustificationModel.offset == offset).all()
@@ -5029,14 +5039,7 @@ class ApiJustificationsMapping(Resource):
 
             dbi.session.add(new_justification_mapping_root)
 
-        root, root_error = resolve_traceability_root_for_mapping(
-            dbi, api, request_data, new_justification_mapping_root.section, new_justification_mapping_root.offset,
-        )
-        if root_error:
-            api_response.set_message(root_error)
-            return api_response.return_conflict()
-        if root is not None:
-            new_justification_mapping_root.root_id = root.id
+        new_justification_mapping_root.root_id = root.id
 
         dbi.session.commit()  # TO have the id of the new justification mapping
 
@@ -5257,6 +5260,13 @@ class ApiDocumentsMapping(Resource):
         mapping_offset = request_data["offset"]
         mapping_coverage = request_data["coverage"]
 
+        root, root_error = resolve_traceability_root_for_mapping(
+            dbi, api, request_data, request_data["section"], request_data["offset"],
+        )
+        if root_error:
+            api_response.set_message(root_error)
+            return api_response.return_conflict()
+
         if "id" not in request_data["document"].keys():
 
             document_fields_app = [x.replace("_", "-") for x in self.document_fields]
@@ -5306,6 +5316,7 @@ class ApiDocumentsMapping(Resource):
             # Check for existing mapping
             existing_docs_mapping = dbi.session.query(ApiDocumentModel).filter(
                 ApiDocumentModel.api_id == api.id).filter(
+                    ApiDocumentModel.root_id == root.id).filter(
                     ApiDocumentModel.document_id == id).filter(
                         ApiDocumentModel.section == mapping_section).filter(
                             ApiDocumentModel.offset == mapping_offset).all()
@@ -5324,14 +5335,7 @@ class ApiDocumentsMapping(Resource):
             )
 
             dbi.session.add(new_document_mapping_root)
-        root, root_error = resolve_traceability_root_for_mapping(
-            dbi, api, request_data, new_document_mapping_root.section, new_document_mapping_root.offset,
-        )
-        if root_error:
-            api_response.set_message(root_error)
-            return api_response.return_conflict()
-        if root is not None:
-            new_document_mapping_root.root_id = root.id
+        new_document_mapping_root.root_id = root.id
 
         dbi.session.commit()  # TO have the id of the new document mapping
 
@@ -5555,6 +5559,13 @@ class ApiSwRequirementsMapping(Resource):
         coverage = request_data["coverage"]
         offset = request_data["offset"]
 
+        root, root_error = resolve_traceability_root_for_mapping(
+            dbi, api, request_data, request_data["section"], request_data["offset"],
+        )
+        if root_error:
+            api_response.set_message(root_error)
+            return api_response.return_conflict()
+
         if "id" not in request_data["sw-requirement"].keys():
             # Create a new one
             # `status` field should be skipped because a default is assigned in the model
@@ -5593,6 +5604,7 @@ class ApiSwRequirementsMapping(Resource):
             # Check for existing mapping
             existing_srs_mapping = dbi.session.query(ApiSwRequirementModel).filter(
                 ApiSwRequirementModel.api_id == api.id).filter(
+                    ApiSwRequirementModel.root_id == root.id).filter(
                     ApiSwRequirementModel.sw_requirement_id == id).filter(
                         ApiSwRequirementModel.section == section).filter(
                             ApiSwRequirementModel.offset == offset).all()
@@ -5617,15 +5629,7 @@ class ApiSwRequirementsMapping(Resource):
             )
             dbi.session.add(new_sw_requirement_mapping_root)
 
-        root, root_error = resolve_traceability_root_for_mapping(
-            dbi, api, request_data,
-            new_sw_requirement_mapping_root.section, new_sw_requirement_mapping_root.offset,
-        )
-        if root_error:
-            api_response.set_message(root_error)
-            return api_response.return_conflict()
-        if root is not None:
-            new_sw_requirement_mapping_root.root_id = root.id
+        new_sw_requirement_mapping_root.root_id = root.id
 
         dbi.session.commit()  # To have the id of the new added mapping
 
@@ -12648,6 +12652,39 @@ def traceability_integer(value, minimum=0):
     if not str(value).isdigit() or int(value) < minimum:
         raise ValueError("Integer outside allowed range")
     return int(value)
+
+
+@app.before_request
+def enforce_direct_mapping_context():
+    models = {
+        "/mapping/api/sw-requirements": ApiSwRequirementModel,
+        "/mapping/api/test-specifications": ApiTestSpecificationModel,
+        "/mapping/api/test-cases": ApiTestCaseModel,
+        "/mapping/api/documents": ApiDocumentModel,
+        "/mapping/api/justifications": ApiJustificationModel,
+    }
+    model = models.get(request.path)
+    if model is None or request.method not in ("PUT", "DELETE"):
+        return None
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return {"message": "A JSON object is required"}, 400
+    if not all(field in data for field in ("api-id", "relation-id")):
+        return None
+    try:
+        component_id = traceability_integer(data["api-id"], 1)
+        relation_id = traceability_integer(data["relation-id"], 1)
+        selected_root = traceability_integer(data["root-id"], 1) if data.get("root-id") not in (None, "") else None
+    except (TypeError, ValueError):
+        return {"message": "Mapping identifiers must be positive integers"}, 400
+    mapping = get_db().session.query(model).filter(
+        model.id == relation_id, model.api_id == component_id
+    ).first()
+    if mapping is None:
+        return {"message": "Mapping not found in this component"}, 404
+    if selected_root is not None and mapping.root_id != selected_root:
+        return {"message": "Select the mapping's root; remove and recreate the association to move it"}, 409
+    return None
 
 
 @app.before_request
