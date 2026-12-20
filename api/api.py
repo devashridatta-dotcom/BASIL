@@ -12630,6 +12630,8 @@ def get_root_traceability_sections(dbi, api):
             unmapped_sections.extend([item for item in mapping[mapping_key] if not item["match"]])
 
         for mapped_section in mapped_sections:
+            mapped_section["root_id"] = root_id
+            mapped_section["root"] = root_data
             for index, document_mapping in enumerate(mapped_section[_Ds]):
                 mapped_section[_Ds][index] = get_document_children(dbi, document_mapping)
             for index, requirement_mapping in enumerate(mapped_section[_SRs]):
