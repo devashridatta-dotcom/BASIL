@@ -71,16 +71,17 @@ export function registerCommands() {
     // Mapping scenarios explicitly provision a source root after the rootless
     // component has been created. The application request itself stays native.
     if (_action === 'add' && type_before_check && _obj.raw_specification_url) {
-      cy.intercept('POST', const_data.api_base_url + '/apis', (request) => {
-        request.continue(async (response) => {
-          if (response.statusCode !== 201 || request.body.api !== _obj.api) return
-          const result = await fetch(const_data.api_base_url + '/mapping/roots', {
+      cy.intercept({ method: 'POST', url: '**/apis', middleware: true }, (request) => {
+        const payload = typeof request.body === 'string' ? JSON.parse(request.body) : request.body
+        request.on('response', async (response) => {
+          const component = typeof response.body === 'string' ? JSON.parse(response.body) : response.body
+          if (response.statusCode !== 201 || payload.api !== _obj.api) return
+          const rootUrl = request.url.replace(/\/apis(?:\?.*)?$/, '/mapping/roots')
+          const result = await fetch(rootUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              'api-id': response.body.id,
-              'user-id': request.body['user-id'],
-              token: request.body.token,
+              'api-id': component.id, 'user-id': payload['user-id'], token: payload.token,
               'work-item-type': 'document',
               'work-item': {
                 title: 'Mapping fixture source', description: 'Source for this browser mapping scenario',

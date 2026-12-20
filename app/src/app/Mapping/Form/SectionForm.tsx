@@ -49,7 +49,9 @@ export const SectionForm: React.FunctionComponent<SectionFormProps> = ({
       .then((data) => {
         setRawSpecification(data.raw_specification || '\u200b')
       })
-      .catch((error) => { if (error.name !== 'AbortError') setRawSpecification('') })
+      .catch((error) => {
+        if (error.name !== 'AbortError') setRawSpecification('')
+      })
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rootId, api?.id, auth.userId, auth.token])

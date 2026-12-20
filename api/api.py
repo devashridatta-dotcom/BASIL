@@ -4015,7 +4015,7 @@ class ApiTestSpecificationsMapping(Resource):
         )
         dbi.session.add(notifications)
         dbi.session.commit()
-        api_response.set_data(new_test_specification_mapping_root.as_dict())
+        api_response.set_data(new_test_specification_mapping_root.as_dict(db_session=dbi.session))
         return api_response.return_created()
 
     @api_response_decorator
@@ -5647,7 +5647,7 @@ class ApiSwRequirementsMapping(Resource):
         dbi.session.add(notifications)
         dbi.session.commit()
 
-        api_response.set_data(new_sw_requirement_mapping_root.as_dict())
+        api_response.set_data(new_sw_requirement_mapping_root.as_dict(db_session=dbi.session))
         return api_response.return_created()
 
     @api_response_decorator
@@ -12667,22 +12667,30 @@ def enforce_direct_mapping_context():
     if model is None or request.method not in ("PUT", "DELETE"):
         return None
     data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return {"message": "A JSON object is required"}, 400
-    if not all(field in data for field in ("api-id", "relation-id")):
+    if not isinstance(data, dict) or data.get("root-id") in (None, ""):
+        return None
+    # Existing resource decorators retain their authentication and missing-ID
+    # response contracts. This additional guard validates native root context.
+    dbi = get_db()
+    component = get_api_from_request(data, dbi.session)
+    user = get_active_user_from_request(data, dbi.session)
+    if component is None or not isinstance(user, UserModel):
+        return None
+    if user.role not in USER_ROLES_WRITE_PERMISSIONS or "w" not in get_api_user_permissions(
+        component, user, dbi.session
+    ):
         return None
     try:
-        component_id = traceability_integer(data["api-id"], 1)
-        relation_id = traceability_integer(data["relation-id"], 1)
-        selected_root = traceability_integer(data["root-id"], 1) if data.get("root-id") not in (None, "") else None
+        selected_root = traceability_integer(data["root-id"], 1)
     except (TypeError, ValueError):
-        return {"message": "Mapping identifiers must be positive integers"}, 400
-    mapping = get_db().session.query(model).filter(
-        model.id == relation_id, model.api_id == component_id
+        return {"message": "root-id must be a positive integer"}, 400
+    relation_id = parse_int(data.get("relation-id"))
+    if not relation_id or relation_id < 1:
+        return None
+    mapping = dbi.session.query(model).filter(
+        model.id == relation_id, model.api_id == component.id
     ).first()
-    if mapping is None:
-        return {"message": "Mapping not found in this component"}, 404
-    if selected_root is not None and mapping.root_id != selected_root:
+    if mapping is not None and mapping.root_id != selected_root:
         return {"message": "Select the mapping's root; remove and recreate the association to move it"}, 409
     return None
 

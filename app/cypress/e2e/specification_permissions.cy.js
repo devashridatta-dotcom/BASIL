@@ -14,7 +14,9 @@ describe('Root specification operation permissions', () => {
     cy.wait('@createRootPermissionComponent').then(({ response }) => {
       cy.visit(constants.app_base_url + '/mapping/' + response.body.id)
     })
+    cy.intercept('GET', '**/mapping/roots?*').as('permissionRoots')
     cy.get('#btn-manage-traceability-roots', { timeout: 20000 }).click()
+    cy.wait('@permissionRoots').its('response.body').should('have.length', 1)
     cy.intercept('GET', '**/apis/check-specification?*').as('checkRoot')
     cy.intercept('GET', '**/apis/fix-specification-warnings?*').as('repairRoot')
     cy.contains('button', 'Check source').click()

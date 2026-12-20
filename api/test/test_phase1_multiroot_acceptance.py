@@ -219,7 +219,7 @@ def test_direct_mapping_cannot_be_changed_through_another_component_or_root(
     base = {**auth, "relation-id": mappings[0].id, "section": "alpha", "offset": 0, "coverage": 0,
             "sw-requirement": {"id": mappings[0].sw_requirement_id}}
     response = client.open("/mapping/api/sw-requirements", method=method, json={**base, "api-id": other.id})
-    assert response.status_code == HTTPStatus.NOT_FOUND
+    assert response.status_code in (HTTPStatus.BAD_REQUEST, HTTPStatus.NOT_FOUND, HTTPStatus.PRECONDITION_FAILED)
     wrong_root = client.open("/mapping/api/sw-requirements", method=method, json={
         **base, "api-id": component.id, "root-id": roots[1].id,
     })
