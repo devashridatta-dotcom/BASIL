@@ -67,6 +67,7 @@ export const ManageRootsModal: React.FunctionComponent<{
   const [message, setMessage] = React.useState('')
   const [isError, setIsError] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
+  const rootRefreshGeneration = React.useRef(0)
   const [snippetRoot, setSnippetRoot] = React.useState<Root | null>(null)
   const [snippetSpecification, setSnippetSpecification] = React.useState('')
   const [rootSnippets, setRootSnippets] = React.useState<any[]>([])
@@ -90,16 +91,19 @@ export const ManageRootsModal: React.FunctionComponent<{
 
   const refresh = React.useCallback(async () => {
     if (!api?.id || !auth.isLogged()) return
+    const generation = ++rootRefreshGeneration.current
     setLoading(true)
     try {
       const data = await request('/mapping/roots?api-id=' + api.id + '&' + authQuery)
+      if (generation !== rootRefreshGeneration.current) return
       setRoots(Array.isArray(data) ? data : [])
       setIsError(false)
     } catch (e) {
+      if (generation !== rootRefreshGeneration.current) return
       setIsError(true)
       setMessage(String(e))
     } finally {
-      setLoading(false)
+      if (generation === rootRefreshGeneration.current) setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api?.id, auth.userId, auth.token])
@@ -344,8 +348,10 @@ export const ManageRootsModal: React.FunctionComponent<{
   const removeRoot = async (root: Root) => {
     if (!canWrite) return
     if (!window.confirm('Remove this traceability root?')) return
+    ++rootRefreshGeneration.current
     try {
       await request('/mapping/roots', 'DELETE', { 'api-id': api.id, 'root-id': root.id })
+      setRoots((current) => current.filter((item) => item.id !== root.id))
       setMessage('Traceability root removed.')
       setIsError(false)
       await refresh()
@@ -354,6 +360,7 @@ export const ManageRootsModal: React.FunctionComponent<{
     } catch (e) {
       setIsError(true)
       setMessage(String(e))
+      setLoading(false)
     }
   }
 
