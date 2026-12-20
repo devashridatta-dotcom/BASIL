@@ -43,27 +43,56 @@ const Mapping: React.FunctionComponent = () => {
     url = Constants.API_BASE_URL + Constants.buildMappingApiResourcePath(mappingViewSelectValue)
     url += '?api-id=' + api_id
 
+    let rootUrl = Constants.API_BASE_URL + '/mapping/root/specifications?api-id=' + api_id
     if (auth.isLogged()) {
       url += '&user-id=' + auth.userId + '&token=' + auth.token
+      rootUrl += '&user-id=' + auth.userId + '&token=' + auth.token
     }
 
     setNum(num + 1)
 
-    fetch(url)
+    const loadLegacyMapping = () => {
+      fetch(url)
+        .then((res) => res.json())
+        .then((data) => {
+          if (mappingViewSelectValue === Constants._DV) {
+            setDynamicViewData(data)
+            setMappingData([])
+            setUnmappingData([])
+          } else {
+            setDynamicViewData(null)
+            setMappingData(data['mapped'])
+            setUnmappingData(data['unmapped'])
+          }
+        })
+        .catch((err) => console.log(err.message))
+    }
+
+    if (mappingViewSelectValue === Constants._DV) {
+      loadLegacyMapping()
+      return
+    }
+
+    fetch(rootUrl)
       .then((res) => res.json())
       .then((data) => {
-        if (mappingViewSelectValue === Constants._DV) {
-          setDynamicViewData(data)
-          setMappingData([])
-          setUnmappingData([])
-        } else {
-          setDynamicViewData(null)
-          setMappingData(data['mapped'])
-          setUnmappingData(data['unmapped'])
+        const hasConfiguredRoots = Array.isArray(data.roots) &&
+          data.roots.some((root) => root.id !== 0)
+        if (!hasConfiguredRoots) {
+          loadLegacyMapping()
+          return
         }
+        const sections = Object.values(data.sections || {}).flat()
+        const unmapped = Object.values(data.unmapped || {}).flat()
+        setDynamicViewData(null)
+        setMappingData(sections)
+        setUnmappingData(unmapped)
+        setTotalCoverage(data.total_coverage ?? 0)
+        updateLastCoverage(data.total_coverage ?? 0)
       })
       .catch((err) => {
         console.log(err.message)
+        loadLegacyMapping()
       })
   }
 
