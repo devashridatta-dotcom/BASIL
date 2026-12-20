@@ -1001,6 +1001,7 @@ def get_query_string_args(args):
         "url",
         "user-id",
         "work_item_type",
+        "work-item-type",
         EXP_CONF_INCLUDE_JUSTIFICATIONS,
         EXP_CONF_INCLUDE_DOCUMENTS,
         EXP_CONF_INCLUDE_TEST_SPECIFICATIONS,
@@ -12462,22 +12463,50 @@ class TraceabilityRoots(Resource):
                                   "test_specification", "test_case"}:
             api_response.set_message("Unsupported work-item-type")
             return api_response.return_bad_request()
-        try:
-            work_item_id = int(work_item_id)
-            if work_item_id <= 0:
-                raise ValueError()
-            if work_item_version not in (None, "", "latest"):
+        if work_item_version not in (None, "", "latest"):
+            try:
                 work_item_version = int(work_item_version)
                 if work_item_version < 1:
                     raise ValueError()
-            else:
-                work_item_version = None
-        except (TypeError, ValueError):
-            api_response.set_message("work-item-id must be positive and work-item-version must be latest or a positive revision")
-            return api_response.return_bad_request()
+            except (TypeError, ValueError):
+                api_response.set_message("work-item-version must be latest or a positive revision")
+                return api_response.return_bad_request()
+        else:
+            work_item_version = None
 
         try:
             model, history_model = TraceabilityRootModel._models(work_item_type)
+        except ValueError:
+            api_response.set_message("Unsupported work-item-type")
+            return api_response.return_bad_request()
+
+        # A new text document may be created inline when it is first selected as a root.
+        if work_item_id in (None, "") and work_item_type == "document":
+            document_data = data.get("work-item")
+            if not isinstance(document_data, dict):
+                api_response.set_message("work-item-id or a document work-item payload is required")
+                return api_response.return_bad_request()
+            required_document_fields = ("title", "description", "document-type", "spdx-relation", "url")
+            if any(field not in document_data for field in required_document_fields):
+                api_response.set_message("The new document requires title, description, document-type, spdx-relation and url")
+                return api_response.return_bad_request()
+            document = DocumentModel(
+                document_data["title"], document_data["description"],
+                document_data["document-type"], document_data["spdx-relation"],
+                document_data["url"], document_data.get("section", ""),
+                int(document_data.get("offset", 0)), 1, user,
+            )
+            dbi.session.add(document)
+            dbi.session.flush()
+            work_item_id = document.id
+        else:
+            try:
+                work_item_id = int(work_item_id)
+                if work_item_id <= 0:
+                    raise ValueError()
+            except (TypeError, ValueError):
+                api_response.set_message("work-item-id must be positive")
+                return api_response.return_bad_request()
         except ValueError:
             api_response.set_message("Unsupported work-item-type")
             return api_response.return_bad_request()
