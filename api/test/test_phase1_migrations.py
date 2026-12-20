@@ -45,6 +45,8 @@ def test_phase1_sql_migrates_legacy_mappings_without_reassigning_existing_roots(
     client_db.session.commit()
     component_id, explicit_id = component.id, explicit_root.id
     legacy_id, mapping_id = legacy_mapping.id, explicit_mapping.id
+    # Release ORM read locks before a separate connection takes DDL locks.
+    client_db.session.rollback()
     migration_dir = Path(__file__).resolve().parents[2] / "db" / "models" / "migration"
     for _ in range(2):
         # The scripts contain their own transaction boundary; execute them as

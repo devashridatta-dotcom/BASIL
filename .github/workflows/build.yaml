@@ -39,6 +39,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Run API regression suite
+        timeout-minutes: 10
         run: pytest -v api/test --cov=api --cov-branch --cov-report=term --junitxml=api-results.xml
       - name: Upload API test results
         if: always()
