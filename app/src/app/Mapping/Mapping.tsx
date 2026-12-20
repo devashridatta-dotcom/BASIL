@@ -45,6 +45,7 @@ const Mapping: React.FunctionComponent = () => {
     let url
     url = Constants.API_BASE_URL + Constants.buildMappingApiResourcePath(mappingViewSelectValue)
     url += '?api-id=' + api_id
+    if (selectedRootId) url += '&root-id=' + selectedRootId
 
     let rootUrl = Constants.API_BASE_URL + '/mapping/root/specifications?api-id=' + api_id
     if (auth.isLogged()) {

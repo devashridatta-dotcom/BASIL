@@ -17,6 +17,7 @@ import {
   TextInput,
   Title
 } from '@patternfly/react-core'
+import { UserFileSelect } from '@app/UserFiles/UserFileSelect'
 import { useAuth } from '@app/User/AuthProvider'
 import * as Constants from '@app/Constants/constants'
 
@@ -39,6 +40,14 @@ export const ManageRootsModal: React.FunctionComponent<{
   onRootsChanged: () => void
 }> = ({ api, isOpen, onClose, loadMappingData, onRootsChanged }) => {
   const auth = useAuth()
+  const [search, setSearch] = React.useState('')
+  const [candidates, setCandidates] = React.useState<any[]>([])
+  const [revisions, setRevisions] = React.useState<any[]>([])
+  const [rootHistories, setRootHistories] = React.useState<Record<number, any[]>>({})
+  const [userFiles, setUserFiles] = React.useState<any[]>([])
+  const [sourceMode, setSourceMode] = React.useState('url')
+  const [rootFilter, setRootFilter] = React.useState('')
+  const canWrite = !auth.isGuest() && api?.permissions?.includes('w')
   const [roots, setRoots] = React.useState<Root[]>([])
   const [workItemType, setWorkItemType] = React.useState('document')
   const [workItemId, setWorkItemId] = React.useState('')
@@ -91,6 +100,50 @@ export const ManageRootsModal: React.FunctionComponent<{
     if (isOpen) refresh()
   }, [isOpen, refresh])
 
+  React.useEffect(() => {
+    if (!isOpen) return
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const result = await request('/mapping/roots/work-items?api-id=' + api.id +
+          '&work-item-type=' + workItemType + '&search=' + encodeURIComponent(search) + '&' + authQuery)
+        if (!cancelled) setCandidates(result)
+      } catch (error) {
+        if (!cancelled) { setIsError(true); setMessage(String(error)) }
+      }
+    }, 250)
+    return () => { cancelled = true; clearTimeout(timer) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, search, workItemType, api?.id])
+
+  React.useEffect(() => {
+    if (!isOpen) return
+    Constants.loadUserFiles(auth, setUserFiles, '', '', true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen])
+
+  React.useEffect(() => {
+    let cancelled = false
+    setRevisions([])
+    setWorkItemVersion('latest')
+    if (workItemId) request('/work-items/history?api-id=' + api.id + '&work-item-type=' + workItemType +
+      '&id=' + workItemId + '&' + authQuery).then((data) => {
+        if (!cancelled) setRevisions(data)
+      }).catch((error) => { if (!cancelled) { setIsError(true); setMessage(String(error)) } })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workItemId, workItemType])
+
+  React.useEffect(() => {
+    let cancelled = false
+    Promise.all(roots.map(async (root) => [root.id, await request('/work-items/history?api-id=' +
+      api.id + '&work-item-type=' + root.work_item_type + '&id=' + root.work_item_id + '&' + authQuery)]))
+      .then((entries) => { if (!cancelled) setRootHistories(Object.fromEntries(entries)) })
+      .catch((error) => { if (!cancelled) { setIsError(true); setMessage(String(error)) } })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roots])
+
   const openSnippets = async (root: Root) => {
     try {
       const query = '?api-id=' + api.id + '&root-id=' + root.id + '&' + authQuery
@@ -122,6 +175,7 @@ export const ManageRootsModal: React.FunctionComponent<{
   }
 
   const saveSnippet = async () => {
+    if (!canWrite) return
     if (!snippetRoot) return
     const body: any = {
       'api-id': api.id,
@@ -149,6 +203,7 @@ export const ManageRootsModal: React.FunctionComponent<{
   }
 
   const deleteSnippet = async (snippet: any) => {
+    if (!canWrite) return
     try {
       await request('/mapping/roots/snippets', 'DELETE', {
         'api-id': api.id,
@@ -165,6 +220,7 @@ export const ManageRootsModal: React.FunctionComponent<{
   }
 
   const addRoot = async () => {
+    if (!canWrite) return
     setMessage('')
     const payload: any = {
       'api-id': api.id,
@@ -202,6 +258,7 @@ export const ManageRootsModal: React.FunctionComponent<{
   }
 
   const saveRoot = async (root: Root) => {
+    if (!canWrite) return
     try {
       await request('/mapping/roots', 'PUT', {
         'api-id': api.id,
@@ -220,6 +277,8 @@ export const ManageRootsModal: React.FunctionComponent<{
   }
 
   const removeRoot = async (root: Root) => {
+    if (!canWrite) return
+    if (!window.confirm('Remove this traceability root?')) return
     try {
       await request('/mapping/roots', 'DELETE', { 'api-id': api.id, 'root-id': root.id })
       setMessage('Traceability root removed.')
@@ -260,11 +319,11 @@ export const ManageRootsModal: React.FunctionComponent<{
       <Title headingLevel='h3' size='lg'>
         Add a root work item
       </Title>
-      <Form>
+      <Form isHorizontal={false}>
         <Flex alignItems={{ default: 'alignItemsFlexEnd' }} flexWrap={{ default: 'wrap' }}>
           <FlexItem>
             <FormGroup label='Work-item type' fieldId='traceability-root-type'>
-              <FormSelect id='traceability-root-type' value={workItemType} onChange={(_event, value) => setWorkItemType(value)}>
+              <FormSelect id='traceability-root-type' value={workItemType} onChange={(_event, value) => { setWorkItemType(value); setWorkItemId(''); setSearch('') }}>
                 <FormSelectOption value='document' label='Document' />
                 <FormSelectOption value='sw-requirement' label='Software requirement' />
                 <FormSelectOption value='test-specification' label='Test specification' />
@@ -275,12 +334,21 @@ export const ManageRootsModal: React.FunctionComponent<{
           </FlexItem>
           <FlexItem>
             <FormGroup label='Existing work-item ID' fieldId='traceability-root-id'>
-              <TextInput id='traceability-root-id' value={workItemId} onChange={(_event, value) => setWorkItemId(value)} />
+              <TextInput id='traceability-root-search' aria-label='Search existing work items' value={search}
+                onChange={(_event, value) => setSearch(value)} placeholder='Search by title or ID' />
+              <FormSelect id='traceability-root-id' value={workItemId} onChange={(_event, value) => setWorkItemId(value)}>
+                <FormSelectOption value='' label={workItemType === 'document' ? 'Create a new document' : 'Select an existing item'} />
+                {candidates.map((item) => <FormSelectOption key={item.id} value={String(item.id)} label={'#' + item.id + ' · ' + item.title} />)}
+              </FormSelect>
             </FormGroup>
           </FlexItem>
           <FlexItem>
             <FormGroup label='Revision (latest or number)' fieldId='traceability-root-version'>
-              <TextInput id='traceability-root-version' value={workItemVersion} onChange={(_event, value) => setWorkItemVersion(value)} />
+              <FormSelect id='traceability-root-version' value={workItemVersion} onChange={(_event, value) => setWorkItemVersion(value)}>
+                <FormSelectOption value='latest' label='Latest revision' />
+                {revisions.map((revision) => <FormSelectOption key={revision.version} value={String(revision.version)}
+                  label={'Revision ' + revision.version + ' · ' + (revision.updated_at || '')} />)}
+              </FormSelect>
             </FormGroup>
           </FlexItem>
           <FlexItem>
@@ -296,7 +364,7 @@ export const ManageRootsModal: React.FunctionComponent<{
           <FlexItem>
             <Button
               onClick={addRoot}
-              isDisabled={!workItemId.trim() && !(workItemType === 'document' && documentTitle.trim() && documentUrl.trim())}
+              isDisabled={!canWrite || (!workItemId.trim() && !(workItemType === 'document' && documentTitle.trim() && documentUrl.trim()))}
             >
               Add root
             </Button>
@@ -311,7 +379,13 @@ export const ManageRootsModal: React.FunctionComponent<{
             </FlexItem>
             <FlexItem flex={{ default: 'flex_2' }}>
               <FormGroup label='Document URL or uploaded-file path' fieldId='traceability-document-url'>
-                <TextInput id='traceability-document-url' value={documentUrl} onChange={(_event, value) => setDocumentUrl(value)} />
+                <FormSelect aria-label='Document source' value={sourceMode} onChange={(_event, value) => { setSourceMode(value); setDocumentUrl('') }}>
+                  <FormSelectOption value='url' label='URL' />
+                  <FormSelectOption value='file' label='Uploaded file' />
+                </FormSelect>
+                {sourceMode === 'file'
+                  ? <UserFileSelect id='traceability-document-file' userFiles={userFiles} value={documentUrl} onChange={(_event, value) => setDocumentUrl(value)} />
+                  : <TextInput id='traceability-document-url' value={documentUrl} onChange={(_event, value) => setDocumentUrl(value)} />}
               </FormGroup>
             </FlexItem>
           </Flex>
@@ -323,7 +397,8 @@ export const ManageRootsModal: React.FunctionComponent<{
       </Title>
       {loading && <p>Loading roots…</p>}
       {!loading && roots.length === 0 && <p>No traceability roots have been configured.</p>}
-      {roots.map((root) => (
+      <TextInput aria-label='Filter configured roots' value={rootFilter} onChange={(_event, value) => setRootFilter(value)} />
+      {roots.filter((root) => JSON.stringify(root).toLowerCase().includes(rootFilter.toLowerCase())).map((root) => (
         <div key={root.id} className='pf-v5-u-py-md pf-v5-u-border-bottom'>
           <Flex alignItems={{ default: 'alignItemsCenter' }}>
             <FlexItem flex={{ default: 'flex_1' }}>
@@ -340,14 +415,18 @@ export const ManageRootsModal: React.FunctionComponent<{
               </small>
             </FlexItem>
             <FlexItem>
-              <TextInput
+              <FormSelect
                 aria-label={'Revision for root ' + root.id}
                 value={rootVersions[root.id] ?? root.work_item_version ?? 'latest'}
                 onChange={(_event, value) => setRootVersions((prev) => ({ ...prev, [root.id]: value }))}
-              />
+              >
+                <FormSelectOption value='latest' label='Latest revision' />
+                {(rootHistories[root.id] || []).map((revision) => <FormSelectOption key={revision.version}
+                  value={String(revision.version)} label={'Revision ' + revision.version} />)}
+              </FormSelect>
             </FlexItem>
             <FlexItem>
-              <Button size='sm' variant='secondary' onClick={() => saveRoot(root)}>
+              <Button size='sm' variant='secondary' isDisabled={!canWrite} onClick={() => saveRoot(root)}>
                 Save revision
               </Button>
             </FlexItem>
@@ -359,7 +438,7 @@ export const ManageRootsModal: React.FunctionComponent<{
               </FlexItem>
             )}
             <FlexItem>
-              <Button size='sm' variant='danger' onClick={() => removeRoot(root)}>
+              <Button size='sm' variant='danger' isDisabled={!canWrite} onClick={() => removeRoot(root)}>
                 Remove
               </Button>
             </FlexItem>
@@ -392,7 +471,7 @@ export const ManageRootsModal: React.FunctionComponent<{
             </FormGroup>
             <Flex>
               <FlexItem>
-                <Button onClick={saveSnippet} isDisabled={!snippetSection.trim() || !/^\d+$/.test(snippetOffset)}>
+                <Button onClick={saveSnippet} isDisabled={!canWrite || !snippetSection.trim() || !/^\d+$/.test(snippetOffset)}>
                   {editingSnippetId === null ? 'Add snippet' : 'Save snippet'}
                 </Button>
               </FlexItem>
@@ -430,7 +509,7 @@ export const ManageRootsModal: React.FunctionComponent<{
                 </Button>
               </FlexItem>
               <FlexItem>
-                <Button size='sm' variant='danger' onClick={() => deleteSnippet(snippet)}>
+                <Button size='sm' variant='danger' isDisabled={!canWrite} onClick={() => deleteSnippet(snippet)}>
                   Delete
                 </Button>
               </FlexItem>

@@ -1203,6 +1203,11 @@ def get_document_children(_dbi, _document_mapping):
 
 
 def get_api_sw_requirements_mapping_sections(dbi, api, config={}):
+    if dbi.session.query(TraceabilityRootModel.id).filter_by(api_id=api.id).first():
+        matrix = get_root_traceability_sections(dbi, api)
+        return {"mapped": [section for sections in matrix["sections"].values() for section in sections],
+                "unmapped": [item for items in matrix["unmapped"].values() for item in items]}
+
 
     include_justifications = bool_from_string(config.get(EXP_CONF_INCLUDE_JUSTIFICATIONS, "true"))
     include_documents = bool_from_string(config.get(EXP_CONF_INCLUDE_DOCUMENTS, "true"))
@@ -1275,6 +1280,11 @@ def get_api_sw_requirements_mapping_sections(dbi, api, config={}):
 
 
 def get_api_test_specifications_mapping_sections(dbi, api):
+    if dbi.session.query(TraceabilityRootModel.id).filter_by(api_id=api.id).first():
+        matrix = get_root_traceability_sections(dbi, api)
+        return {"mapped": [section for sections in matrix["sections"].values() for section in sections],
+                "unmapped": [item for items in matrix["unmapped"].values() for item in items]}
+
     undesired_keys = ["section", "offset"]
 
     api_specification = get_api_specification(api.raw_specification_url)
@@ -1346,6 +1356,11 @@ def get_api_test_specifications_mapping_sections(dbi, api):
 
 
 def get_api_test_cases_mapping_sections(dbi, api):
+    if dbi.session.query(TraceabilityRootModel.id).filter_by(api_id=api.id).first():
+        matrix = get_root_traceability_sections(dbi, api)
+        return {"mapped": [section for sections in matrix["sections"].values() for section in sections],
+                "unmapped": [item for items in matrix["unmapped"].values() for item in items]}
+
     api_specification = get_api_specification(api.raw_specification_url)
     if api_specification is None:
         return []
@@ -1401,7 +1416,7 @@ def get_api_test_cases_mapping_sections(dbi, api):
     return ret
 
 
-def check_direct_work_items_against_another_spec_file(db_session, spec, api):
+def check_direct_work_items_against_another_spec_file(db_session, spec, api, root_id=None):
     ret = {
         "sw-requirements": {"ok": [], "ko": [], "warning": []},
         "test-specifications": {"ok": [], "ko": [], "warning": []},
@@ -1414,10 +1429,11 @@ def check_direct_work_items_against_another_spec_file(db_session, spec, api):
         return ret
 
     # ApiSwRequirement
-    api_srs = db_session.query(ApiSwRequirementModel).filter(ApiSwRequirementModel.api_id == api.id).all()
+    api_srs = db_session.query(ApiSwRequirementModel).filter(ApiSwRequirementModel.api_id == api.id, ApiSwRequirementModel.root_id == root_id).all()
     for api_sr in api_srs:
-        if api_sr.section in spec:
-            if spec.index(api_sr.section) == api_sr.offset:
+        if api_sr.section and (spec[api_sr.offset:api_sr.offset + len(api_sr.section)] == api_sr.section
+                                   or spec.count(api_sr.section) == 1):
+            if spec[api_sr.offset:api_sr.offset + len(api_sr.section)] == api_sr.section:
                 ret["sw-requirements"]["ok"].append({"id": api_sr.id, "title": api_sr.sw_requirement.title})
             else:
                 ret["sw-requirements"]["warning"].append(
@@ -1432,10 +1448,11 @@ def check_direct_work_items_against_another_spec_file(db_session, spec, api):
             ret["sw-requirements"]["ko"].append({"id": api_sr.id, "title": api_sr.sw_requirement.title})
 
     # ApiTestSpecification
-    api_tss = db_session.query(ApiTestSpecificationModel).filter(ApiTestSpecificationModel.api_id == api.id).all()
+    api_tss = db_session.query(ApiTestSpecificationModel).filter(ApiTestSpecificationModel.api_id == api.id, ApiTestSpecificationModel.root_id == root_id).all()
     for api_ts in api_tss:
-        if api_ts.section in spec:
-            if spec.index(api_ts.section) == api_ts.offset:
+        if api_ts.section and (spec[api_ts.offset:api_ts.offset + len(api_ts.section)] == api_ts.section
+                                   or spec.count(api_ts.section) == 1):
+            if spec[api_ts.offset:api_ts.offset + len(api_ts.section)] == api_ts.section:
                 ret["test-specifications"]["ok"].append({"id": api_ts.id, "title": api_ts.test_specification.title})
             else:
                 ret["test-specifications"]["warning"].append(
@@ -1450,10 +1467,11 @@ def check_direct_work_items_against_another_spec_file(db_session, spec, api):
             ret["test-specifications"]["ko"].append({"id": api_ts.id, "title": api_ts.test_specification.title})
 
     # ApiTestCase
-    api_tcs = db_session.query(ApiTestCaseModel).filter(ApiTestCaseModel.api_id == api.id).all()
+    api_tcs = db_session.query(ApiTestCaseModel).filter(ApiTestCaseModel.api_id == api.id, ApiTestCaseModel.root_id == root_id).all()
     for api_tc in api_tcs:
-        if api_tc.section in spec:
-            if spec.index(api_tc.section) == api_tc.offset:
+        if api_tc.section and (spec[api_tc.offset:api_tc.offset + len(api_tc.section)] == api_tc.section
+                                   or spec.count(api_tc.section) == 1):
+            if spec[api_tc.offset:api_tc.offset + len(api_tc.section)] == api_tc.section:
                 ret["test-cases"]["ok"].append({"id": api_tc.id, "title": api_tc.test_case.title})
             else:
                 ret["test-cases"]["warning"].append(
@@ -1468,10 +1486,11 @@ def check_direct_work_items_against_another_spec_file(db_session, spec, api):
             ret["test-cases"]["ko"].append({"id": api_tc.id, "title": api_tc.test_case.title})
 
     # ApiJustification
-    api_js = db_session.query(ApiJustificationModel).filter(ApiJustificationModel.api_id == api.id).all()
+    api_js = db_session.query(ApiJustificationModel).filter(ApiJustificationModel.api_id == api.id, ApiJustificationModel.root_id == root_id).all()
     for api_j in api_js:
-        if api_j.section in spec:
-            if spec.index(api_j.section) == api_j.offset:
+        if api_j.section and (spec[api_j.offset:api_j.offset + len(api_j.section)] == api_j.section
+                                   or spec.count(api_j.section) == 1):
+            if spec[api_j.offset:api_j.offset + len(api_j.section)] == api_j.section:
                 ret["justifications"]["ok"].append({"id": api_j.id, "title": api_j.justification.description})
             else:
                 ret["justifications"]["warning"].append(
@@ -1486,10 +1505,11 @@ def check_direct_work_items_against_another_spec_file(db_session, spec, api):
             ret["justifications"]["ko"].append({"id": api_j.id, "title": api_j.justification.description})
 
     # ApiDocument
-    api_docs = db_session.query(ApiDocumentModel).filter(ApiDocumentModel.api_id == api.id).all()
+    api_docs = db_session.query(ApiDocumentModel).filter(ApiDocumentModel.api_id == api.id, ApiDocumentModel.root_id == root_id).all()
     for api_doc in api_docs:
-        if api_doc.section in spec:
-            if spec.index(api_doc.section) == api_doc.offset:
+        if api_doc.section and (spec[api_doc.offset:api_doc.offset + len(api_doc.section)] == api_doc.section
+                                   or spec.count(api_doc.section) == 1):
+            if spec[api_doc.offset:api_doc.offset + len(api_doc.section)] == api_doc.section:
                 ret["documents"]["ok"].append({"id": api_doc.id, "title": api_doc.document.title})
             else:
                 ret["documents"]["warning"].append(
@@ -2992,21 +3012,26 @@ class CheckSpecification(Resource):
         if "r" not in get_api_user_permissions(api, user, dbi.session):
             return api_response.return_forbidden_read()
 
-        if not legacy_specification_context_is_supported(dbi, api):
-            api_response.set_message(
-                "Root-scoped specification checking is not implemented; "
-                "the legacy operation cannot process this traceability root configuration"
-            )
-            return api_response.return_conflict()
-
-        if "url" in request_data.keys():
-            spec = get_api_specification(request_data["url"])
+        root_id = None
+        if request_data.get("root-id") not in (None, ""):
+            root_id = parse_int(request_data["root-id"])
+            root = dbi.session.query(TraceabilityRootModel).filter(
+                TraceabilityRootModel.id == root_id, TraceabilityRootModel.api_id == api.id,
+                TraceabilityRootModel.work_item_type == "document",
+            ).first() if root_id and root_id > 0 else None
+            if root is None:
+                return api_response.return_not_found()
+            item = root.resolve_work_item(dbi.session)
+            spec = get_api_specification(item.get("url", "")) if item else None
         else:
-            spec = get_api_specification(api.raw_specification_url)
+            if not legacy_specification_context_is_supported(dbi, api):
+                api_response.set_message("Select a document root for specification checking or repair")
+                return api_response.return_conflict()
+            spec = get_api_specification(request_data.get("url", api.raw_specification_url))
 
         if spec is None:
             return api_response.return_not_found()
-        ret = check_direct_work_items_against_another_spec_file(dbi.session, spec, api)
+        ret = check_direct_work_items_against_another_spec_file(dbi.session, spec, api, root_id)
         api_response.set_data(ret)
         return api_response.return_ok()
 
@@ -3170,18 +3195,27 @@ class FixNewSpecificationWarnings(Resource):
         ):
             return api_response.return_forbidden_write()
 
-        if not legacy_specification_context_is_supported(dbi, api):
-            api_response.set_message(
-                "Root-scoped specification repair is not implemented; "
-                "the legacy operation cannot process this traceability root configuration"
-            )
-            return api_response.return_conflict()
+        root_id = None
+        if request_data.get("root-id") not in (None, ""):
+            root_id = parse_int(request_data["root-id"])
+            root = dbi.session.query(TraceabilityRootModel).filter(
+                TraceabilityRootModel.id == root_id, TraceabilityRootModel.api_id == api.id,
+                TraceabilityRootModel.work_item_type == "document",
+            ).first() if root_id and root_id > 0 else None
+            if root is None:
+                return api_response.return_not_found()
+            item = root.resolve_work_item(dbi.session)
+            spec = get_api_specification(item.get("url", "")) if item else None
+        else:
+            if not legacy_specification_context_is_supported(dbi, api):
+                api_response.set_message("Select a document root for specification checking or repair")
+                return api_response.return_conflict()
+            spec = get_api_specification(request_data.get("url", api.raw_specification_url))
 
-        spec = get_api_specification(api.raw_specification_url)
         if spec is None:
             return api_response.return_not_found()
 
-        analysis = check_direct_work_items_against_another_spec_file(dbi.session, spec, api)
+        analysis = check_direct_work_items_against_another_spec_file(dbi.session, spec, api, root_id)
 
         # ApiSwRequirements
         for i in range(len(analysis["sw-requirements"]["warning"])):
@@ -4944,132 +4978,133 @@ class ApiSpecificationsMapping(Resource):
         return api_response.return_ok()
 
 
+def build_root_dynamic_view(dbi, api, root_id, api_specification):
+    def _group_mappings(mapping_rows, work_item_key, work_item_id_field):
+        """Group mapping rows by work item ID, collecting snippets."""
+        groups = {}
+        for row in mapping_rows:
+            row_dict = row.as_dict(db_session=dbi.session)
+            current_offset = row_dict["offset"]
+            current_section = row_dict["section"]
+            match = (
+                api_specification[current_offset: current_offset + len(current_section)]
+                == current_section
+            )
+            wi_id = row_dict[work_item_key]["id"]
+            snippet = {
+                "section": row_dict["section"],
+                "offset": row_dict["offset"],
+                "relation_id": row_dict["relation_id"],
+                "coverage": row_dict["coverage"],
+                "covered": row_dict.get("covered", row_dict["coverage"]),
+                "match": match,
+                "__tablename__": row_dict["__tablename__"],
+                "root_id": root_id,
+            }
+            if wi_id not in groups:
+                groups[wi_id] = {
+                    work_item_key: row_dict[work_item_key],
+                    "snippets": [],
+                    "created_by": row_dict.get("created_by", ""),
+                }
+                if "version" in row_dict:
+                    groups[wi_id]["version"] = row_dict["version"]
+            groups[wi_id]["snippets"].append(snippet)
+        return list(groups.values())
+    
+    sr_rows = (
+        dbi.session.query(ApiSwRequirementModel)
+        .filter(ApiSwRequirementModel.api_id == api.id, ApiSwRequirementModel.root_id == root_id)
+        .order_by(ApiSwRequirementModel.offset.asc())
+        .all()
+    )
+    grouped_srs = _group_mappings(sr_rows, _SR, "sw_requirement_id")
+    for sr_group in grouped_srs:
+        for snippet in sr_group["snippets"]:
+            if snippet["match"]:
+                dummy_srm = {
+                    "relation_id": snippet["relation_id"],
+                    "__tablename__": snippet["__tablename__"],
+                }
+                children = get_sw_requirement_children(dbi, dummy_srm)
+                snippet[_SRs] = children.get(_SRs, [])
+                snippet[_TSs] = children.get(_TSs, [])
+                snippet[_TCs] = children.get(_TCs, [])
+    
+    ts_rows = (
+        dbi.session.query(ApiTestSpecificationModel)
+        .filter(ApiTestSpecificationModel.api_id == api.id, ApiTestSpecificationModel.root_id == root_id)
+        .order_by(ApiTestSpecificationModel.offset.asc())
+        .all()
+    )
+    grouped_tss = _group_mappings(ts_rows, _TS, "test_specification_id")
+    
+    tc_rows = (
+        dbi.session.query(ApiTestCaseModel)
+        .filter(ApiTestCaseModel.api_id == api.id, ApiTestCaseModel.root_id == root_id)
+        .order_by(ApiTestCaseModel.offset.asc())
+        .all()
+    )
+    grouped_tcs = _group_mappings(tc_rows, _TC, "test_case_id")
+    
+    j_rows = (
+        dbi.session.query(ApiJustificationModel)
+        .filter(ApiJustificationModel.api_id == api.id, ApiJustificationModel.root_id == root_id)
+        .order_by(ApiJustificationModel.offset.asc())
+        .all()
+    )
+    grouped_js = _group_mappings(j_rows, _J, "justification_id")
+    
+    doc_rows = (
+        dbi.session.query(ApiDocumentModel)
+        .filter(ApiDocumentModel.api_id == api.id, ApiDocumentModel.root_id == root_id)
+        .order_by(ApiDocumentModel.offset.asc())
+        .all()
+    )
+    grouped_docs = _group_mappings(doc_rows, _D, "document_id")
+    for doc_group in grouped_docs:
+        for snippet in doc_group["snippets"]:
+            if snippet["match"]:
+                dummy_dm = {
+                    "relation_id": snippet["relation_id"],
+                    "__tablename__": snippet["__tablename__"],
+                }
+                children = get_document_children(dbi, dummy_dm)
+                snippet[_Ds] = children.get(_Ds, [])
+    
+    ret = {
+        "specification": api_specification,
+        _SRs: grouped_srs,
+        _TSs: grouped_tss,
+        _TCs: grouped_tcs,
+        _Js: grouped_js,
+        _Ds: grouped_docs,
+    }
+    
+    return ret
+
+
 class ApiDynamicViewMapping(Resource):
     route = "/mapping/api/dynamic-view"
 
     @api_response_decorator
     @check_api_user_read_permission
-    def get(
-        self,
-        api: ApiModel = None,
-        user: UserModel = None,
-        dbi: db_orm.DbInterface = None,
-        api_response: ApiResponse = None,
-    ):
-        """
-        Dynamic view: returns full specification + all direct work items
-        deduplicated by work item ID, each with a list of snippet mappings.
-        """
-        request_data = get_query_string_args(request.args)
-        api_response.set_logger(logger)
-        api_response.set_args(request_data)
-
-        api_specification = get_api_specification(api.raw_specification_url)
-        if api_specification is None:
-            api_response.set_message("Unable to find the Api Specification")
-            return api_response.return_not_found()
-
-        def _group_mappings(mapping_rows, work_item_key, work_item_id_field):
-            """Group mapping rows by work item ID, collecting snippets."""
-            groups = {}
-            for row in mapping_rows:
-                row_dict = row.as_dict(db_session=dbi.session)
-                current_offset = row_dict["offset"]
-                current_section = row_dict["section"]
-                match = (
-                    api_specification[current_offset: current_offset + len(current_section)]
-                    == current_section
-                )
-                wi_id = row_dict[work_item_key]["id"]
-                snippet = {
-                    "section": row_dict["section"],
-                    "offset": row_dict["offset"],
-                    "relation_id": row_dict["relation_id"],
-                    "coverage": row_dict["coverage"],
-                    "covered": row_dict.get("covered", row_dict["coverage"]),
-                    "match": match,
-                    "__tablename__": row_dict["__tablename__"],
-                }
-                if wi_id not in groups:
-                    groups[wi_id] = {
-                        work_item_key: row_dict[work_item_key],
-                        "snippets": [],
-                        "created_by": row_dict.get("created_by", ""),
-                    }
-                    if "version" in row_dict:
-                        groups[wi_id]["version"] = row_dict["version"]
-                groups[wi_id]["snippets"].append(snippet)
-            return list(groups.values())
-
-        sr_rows = (
-            dbi.session.query(ApiSwRequirementModel)
-            .filter(ApiSwRequirementModel.api_id == api.id)
-            .order_by(ApiSwRequirementModel.offset.asc())
-            .all()
-        )
-        grouped_srs = _group_mappings(sr_rows, _SR, "sw_requirement_id")
-        for sr_group in grouped_srs:
-            for snippet in sr_group["snippets"]:
-                if snippet["match"]:
-                    dummy_srm = {
-                        "relation_id": snippet["relation_id"],
-                        "__tablename__": snippet["__tablename__"],
-                    }
-                    children = get_sw_requirement_children(dbi, dummy_srm)
-                    snippet[_SRs] = children.get(_SRs, [])
-                    snippet[_TSs] = children.get(_TSs, [])
-                    snippet[_TCs] = children.get(_TCs, [])
-
-        ts_rows = (
-            dbi.session.query(ApiTestSpecificationModel)
-            .filter(ApiTestSpecificationModel.api_id == api.id)
-            .order_by(ApiTestSpecificationModel.offset.asc())
-            .all()
-        )
-        grouped_tss = _group_mappings(ts_rows, _TS, "test_specification_id")
-
-        tc_rows = (
-            dbi.session.query(ApiTestCaseModel)
-            .filter(ApiTestCaseModel.api_id == api.id)
-            .order_by(ApiTestCaseModel.offset.asc())
-            .all()
-        )
-        grouped_tcs = _group_mappings(tc_rows, _TC, "test_case_id")
-
-        j_rows = (
-            dbi.session.query(ApiJustificationModel)
-            .filter(ApiJustificationModel.api_id == api.id)
-            .order_by(ApiJustificationModel.offset.asc())
-            .all()
-        )
-        grouped_js = _group_mappings(j_rows, _J, "justification_id")
-
-        doc_rows = (
-            dbi.session.query(ApiDocumentModel)
-            .filter(ApiDocumentModel.api_id == api.id)
-            .order_by(ApiDocumentModel.offset.asc())
-            .all()
-        )
-        grouped_docs = _group_mappings(doc_rows, _D, "document_id")
-        for doc_group in grouped_docs:
-            for snippet in doc_group["snippets"]:
-                if snippet["match"]:
-                    dummy_dm = {
-                        "relation_id": snippet["relation_id"],
-                        "__tablename__": snippet["__tablename__"],
-                    }
-                    children = get_document_children(dbi, dummy_dm)
-                    snippet[_Ds] = children.get(_Ds, [])
-
-        ret = {
-            "specification": api_specification,
-            _SRs: grouped_srs,
-            _TSs: grouped_tss,
-            _TCs: grouped_tcs,
-            _Js: grouped_js,
-            _Ds: grouped_docs,
-        }
-
+    def get(self, api: ApiModel = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        args = get_query_string_args(request.args)
+        matrix = get_root_traceability_sections(dbi, api, args.get("root-id"))
+        views = []
+        for root in matrix["roots"]:
+            item = root.get("work_item") or {}
+            text = get_api_specification(item.get("url", "")) if root["work_item_type"] == "document" else ""
+            view = build_root_dynamic_view(dbi, api, root["id"] or None, text or "")
+            view["root"] = root
+            view["sections"] = matrix["sections"].get(str(root["id"]), [])
+            view["stale_snippets"] = matrix["stale_snippets"].get(str(root["id"]), [])
+            views.append(view)
+        ret = dict(views[0]) if len(views) == 1 else {}
+        ret.update(matrix)
+        ret["root_views"] = views
         api_response.set_data(ret)
         return api_response.return_ok()
 
@@ -12776,6 +12811,39 @@ class RootTraceabilityMapping(Resource):
         return api_response.return_ok()
 
 
+class RootWorkItemSearch(Resource):
+    route = "/mapping/roots/work-items"
+
+    @api_response_decorator
+    @check_api_user_read_permission
+    def get(self, api: ApiModel = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        args = get_query_string_args(request.args)
+        item_type = str(args.get("work-item-type", "")).replace("-", "_")
+        try:
+            model, _ = TraceabilityRootModel._models(item_type)
+        except ValueError:
+            return api_response.return_bad_request()
+        term = str(args.get("search", "")).strip().lower()
+        if len(term) > 200:
+            return api_response.return_bad_request()
+        query = dbi.session.query(model).order_by(model.id.desc())
+        # Literal substring matching avoids treating user search as SQL wildcards.
+        candidates = []
+        for item in query.yield_per(100):
+            if item_type == "api" and "r" not in get_api_user_permissions(item, user, dbi.session):
+                continue
+            title = getattr(item, "title", getattr(item, "api", getattr(item, "description", ""))) or ""
+            description = getattr(item, "description", "") or ""
+            if term and term not in str(item.id) and term not in (title + " " + description).lower():
+                continue
+            candidates.append({"id": item.id, "title": title, "description": description})
+            if len(candidates) == 50:
+                break
+        api_response.set_data(candidates)
+        return api_response.return_ok()
+
+
 class TraceabilityRoots(Resource):
     """Manage the ordered work-item roots for an API's traceability matrix."""
     route = "/mapping/roots"
@@ -13562,6 +13630,7 @@ api.add_resource(RemoteDocument, RemoteDocument.route)
 api.add_resource(Justification, Justification.route)
 api.add_resource(RootTraceabilityMapping, RootTraceabilityMapping.route)
 api.add_resource(TraceabilityRoots, TraceabilityRoots.route)
+api.add_resource(RootWorkItemSearch, RootWorkItemSearch.route)
 api.add_resource(WorkItemHistory, WorkItemHistory.route)
 api.add_resource(TraceabilityRootSpecification, TraceabilityRootSpecification.route)
 api.add_resource(TraceabilitySnippets, TraceabilitySnippets.route)
@@ -13577,7 +13646,7 @@ api.add_resource(TestCaseLocalFileImplementation, TestCaseLocalFileImplementatio
 # Mapping
 # - Direct
 api.add_resource(ApiSpecificationsMapping, ApiSpecificationsMapping.route)
-api.add_resource(ApiDynamicViewMapping, ApiDynamicViewMapping.route)
+api.add_resource(ApiDynamicViewMapping, ApiDynamicViewMapping.route, "/mapping/root/dynamic-view")
 api.add_resource(ApiDocumentsMapping, ApiDocumentsMapping.route)
 api.add_resource(ApiJustificationsMapping, ApiJustificationsMapping.route)
 api.add_resource(ApiLastCoverage, ApiLastCoverage.route)

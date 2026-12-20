@@ -154,7 +154,18 @@ class ApiModel(Base):
         lib = _h.escape(str(self.library))
         api_name = _h.escape(str(self.api))
         lib_ver = _h.escape(str(self.library_version))
-        ref_url = _h.escape(str(self.raw_specification_url))
+        from sqlalchemy.orm import object_session
+        from db.models.traceability_root import TraceabilityRootModel
+        session = object_session(self)
+        roots = session.query(TraceabilityRootModel).filter_by(api_id=self.id).order_by(
+            TraceabilityRootModel.order_index, TraceabilityRootModel.id).all() if session else []
+        root_rows = []
+        for root in roots:
+            item = root.resolve_work_item(session) or {}
+            title = item.get("title", item.get("description", "Unavailable work item"))
+            revision = str(root.work_item_version) if root.work_item_version is not None else "latest"
+            root_rows.append(_h.escape(f"Root {root.id}: {root.work_item_type} {root.work_item_id} / revision {revision}: {title} / {item.get('url', '')}"))
+        ref_url = "<br>".join(root_rows) if roots else _h.escape(str(self.raw_specification_url))
 
         html = f"<div id='api-{self.id}' style='margin-bottom:24px;'>"
         html += (
@@ -182,7 +193,7 @@ class ApiModel(Base):
             )
         html += (
             f"<tr><td style='padding:6px 10px;white-space:nowrap;width:1%;"
-            f"color:#6a6e73;font-weight:600;'>Reference document</td>"
+            f"color:#6a6e73;font-weight:600;'>Traceability roots</td>"
             f"<td style='padding:6px 10px;word-break:break-all;'>{ref_url}</td></tr>"
         )
         html += "</table>"
