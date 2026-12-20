@@ -47,7 +47,7 @@ export const SafetyAssertionManager: React.FunctionComponent<{
   const request = async (url: string, method = 'GET', body?: object) => {
     const response = await fetch(Constants.API_BASE_URL + url + (url.includes('?') ? '&' : '?') + authQuery, {
       method,
-      headers: Constants.JSON_HEADER,
+      headers: body ? Constants.JSON_HEADER : undefined,
       body: body ? JSON.stringify(Object.assign({}, body, { 'user-id': auth.userId, token: auth.token })) : undefined
     })
     const payload = await response.json().catch(() => ({}))

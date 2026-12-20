@@ -21,7 +21,9 @@ describe('Phase 1 railway roots and versioned safety assertions', () => {
     cy.get(constants.api.table_listing_id).find('tbody tr').first().find('td').eq(1).invoke('text').then((id) => {
       cy.visit(constants.app_base_url + '/mapping/' + id.trim())
     })
+    cy.intercept('GET', '**/mapping/roots?*').as('listRailwayRoots')
     cy.get('#btn-manage-traceability-roots', { timeout: 20000 }).click()
+    cy.wait('@listRailwayRoots').its('response.statusCode').should('eq', 200)
     cy.get('#traceability-document-title').type('Railway braking source document')
     cy.get('#traceability-document-url').type(fixtures.first.raw_specification_url)
     cy.intercept('POST', '**/mapping/roots*').as('addRailwayRoot')

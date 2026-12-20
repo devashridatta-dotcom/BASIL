@@ -61,7 +61,7 @@ export const ManageRootsModal: React.FunctionComponent<{
   const request = async (path: string, method = 'GET', body?: any) => {
     const response = await fetch(Constants.API_BASE_URL + path, {
       method,
-      headers: Constants.JSON_HEADER,
+      headers: body ? Constants.JSON_HEADER : undefined,
       body: body ? JSON.stringify({ ...body, 'user-id': auth.userId, token: auth.token }) : undefined
     })
     const payload = await response.json().catch(() => ({}))
