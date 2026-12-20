@@ -1,6 +1,8 @@
 from http import HTTPStatus
 
 from db.models.user import UserModel
+from db.models.api import ApiModel
+from db.models.traceability_root import TraceabilityRootModel
 from db.models.sw_requirement import SwRequirementModel
 from db.models.safety_assertion import (
     SafetyAssertionHistoryModel,
@@ -62,8 +64,15 @@ def test_associate_assertion_with_work_item_and_query_usage(
     ).one()
     assertion = SafetyAssertionModel("QM", "The watchdog remains active.", user)
     work_item = SwRequirementModel("Watchdog requirement", "The watchdog remains active.", user)
-    client_db.session.add(assertion)
-    client_db.session.add(work_item)
+    api = ApiModel("safety-usage-api", "test-library", "1.0", "",
+                   "test-category", "", "", 0, 0, "", user)
+    client_db.session.add_all([assertion, work_item, api])
+    client_db.session.commit()
+    root = TraceabilityRootModel(
+        api_id=api.id, work_item_type="sw_requirement",
+        work_item_id=work_item.id, work_item_version=None, order_index=0,
+    )
+    client_db.session.add(root)
     client_db.session.commit()
 
     response = client.post(
@@ -90,3 +99,11 @@ def test_associate_assertion_with_work_item_and_query_usage(
     assert client_db.session.query(SafetyAssertionWorkItemModel).filter_by(
         safety_assertion_id=assertion.id
     ).count() == 1
+
+    response = client.get(
+        "/safety-assertions/usage",
+        query_string={**_auth(user_authentication), "api-id": api.id},
+    )
+    assert response.status_code == HTTPStatus.OK
+    assert len(response.json) == 1
+    assert response.json[0]["assertion_classification"] == "QM"
