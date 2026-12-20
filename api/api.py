@@ -12538,16 +12538,21 @@ class CustomActions(Resource):
 
 
 
-def get_root_traceability_sections(dbi, api):
+def get_root_traceability_sections(dbi, api, selected_root_id=None):
     """Build the traceability matrix independently for each configured root.
 
     A legacy API without configured roots is represented as one implicit document
     root, preserving the existing reference-document behavior during migration.
     """
-    roots = dbi.session.query(TraceabilityRootModel).filter(
+    root_query = dbi.session.query(TraceabilityRootModel).filter(
         TraceabilityRootModel.api_id == api.id
-    ).order_by(TraceabilityRootModel.order_index, TraceabilityRootModel.id).all()
-    root_records = roots if roots else [None]
+    )
+    if selected_root_id not in (None, ""):
+        root_query = root_query.filter(TraceabilityRootModel.id == selected_root_id)
+    roots = root_query.order_by(
+        TraceabilityRootModel.order_index, TraceabilityRootModel.id
+    ).all()
+    root_records = roots if roots else ([None] if selected_root_id in (None, "", 0, "0") else [])
     result_roots = []
     sections_by_root = {}
     unmapped_by_root = {}
@@ -12661,7 +12666,8 @@ class RootTraceabilityMapping(Resource):
     @check_api_user_read_permission
     def get(self, api: ApiModel = None, user: UserModel = None,
             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
-        api_response.set_data(get_root_traceability_sections(dbi, api))
+        args = get_query_string_args(request.args)
+        api_response.set_data(get_root_traceability_sections(dbi, api, args.get("root-id")))
         return api_response.return_ok()
 
 
