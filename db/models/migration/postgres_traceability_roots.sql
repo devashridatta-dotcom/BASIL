@@ -102,6 +102,19 @@ WHERE COALESCE(a.raw_specification_url, '') <> ''
         AND d.url = a.raw_specification_url
   );
 
+-- Seed document history because SQL migrations do not invoke SQLAlchemy listeners.
+INSERT INTO documents_history (
+    id, title, description, document_type, spdx_relation, url, section, offset, valid,
+    created_by_id, edited_by_id, status, version, created_at
+)
+SELECT d.id, d.title, d.description, d.document_type, d.spdx_relation, d.url,
+       d.section, d.offset, d.valid, d.created_by_id, d.edited_by_id, d.status, 1, d.created_at
+FROM documents d
+WHERE d.title LIKE 'BASIL legacy root for API %'
+  AND NOT EXISTS (
+      SELECT 1 FROM documents_history h WHERE h.id = d.id
+  );
+
 INSERT INTO traceability_roots (api_id, work_item_type, work_item_id, work_item_version, order_index)
 SELECT a.id, 'document', d.id, NULL, 0
 FROM apis a
@@ -134,6 +147,31 @@ FROM traceability_roots r
 WHERE m.api_id = r.api_id AND m.root_id IS NULL;
 
 UPDATE document_mapping_api m
+SET root_id = r.id
+FROM traceability_roots r
+WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+
+UPDATE sw_requirement_mapping_api_history m
+SET root_id = r.id
+FROM traceability_roots r
+WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+
+UPDATE test_specification_mapping_api_history m
+SET root_id = r.id
+FROM traceability_roots r
+WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+
+UPDATE test_case_mapping_api_history m
+SET root_id = r.id
+FROM traceability_roots r
+WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+
+UPDATE justification_mapping_api_history m
+SET root_id = r.id
+FROM traceability_roots r
+WHERE m.api_id = r.api_id AND m.root_id IS NULL;
+
+UPDATE document_mapping_api_history m
 SET root_id = r.id
 FROM traceability_roots r
 WHERE m.api_id = r.api_id AND m.root_id IS NULL;
