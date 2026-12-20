@@ -13,6 +13,8 @@ const Mapping: React.FunctionComponent = () => {
   const [mappingViewSelectValue, setMappingViewSelectValue] = React.useState('')
   const [mappingViewSelectValueOld, setMappingViewSelectValueOld] = React.useState('')
   const [num, setNum] = React.useState(0)
+  const mappingRequestGeneration = React.useRef(0)
+  const rootsRequestGeneration = React.useRef(0)
   const [apiData, setApiData] = React.useState(null)
   const [mappingData, setMappingData] = React.useState<any[]>([])
   const [unmappingData, setUnmappingData] = React.useState<any[]>([])
@@ -42,6 +44,7 @@ const Mapping: React.FunctionComponent = () => {
         return
       }
     }
+    const generation = ++mappingRequestGeneration.current
     let url = Constants.API_BASE_URL + '/mapping/root/dynamic-view'
     url += '?api-id=' + api_id
     if (selectedRootId) url += '&root-id=' + selectedRootId
@@ -61,13 +64,16 @@ const Mapping: React.FunctionComponent = () => {
     }
     fetch(usageUrl)
       .then((res) => res.json())
-      .then((data) => setSafetyAssertionWorkItems(Array.isArray(data) ? data : []))
+      .then((data) => {
+        if (generation === mappingRequestGeneration.current) setSafetyAssertionWorkItems(Array.isArray(data) ? data : [])
+      })
       .catch((err) => console.log(err.message))
 
     if (mappingViewSelectValue === Constants._DV) {
       fetch(url)
         .then((res) => res.json())
         .then((data) => {
+          if (generation !== mappingRequestGeneration.current) return
           setDynamicViewData(data)
           setMappingData([])
           setUnmappingData([])
@@ -81,6 +87,7 @@ const Mapping: React.FunctionComponent = () => {
     fetch(rootUrl)
       .then((res) => res.json())
       .then((data) => {
+        if (generation !== mappingRequestGeneration.current) return
         const sections = selectedRootId ? data.sections?.[selectedRootId] || [] : Object.values(data.sections || {}).flat()
         const unmapped = selectedRootId ? data.unmapped?.[selectedRootId] || [] : Object.values(data.unmapped || {}).flat()
         setDynamicViewData(null)
@@ -96,6 +103,7 @@ const Mapping: React.FunctionComponent = () => {
 
   const refreshRoots = () => {
     if (!Constants.isValidId(api_id)) return
+    const generation = ++rootsRequestGeneration.current
     let url = Constants.API_BASE_URL + '/mapping/roots?api-id=' + api_id
     if (auth.isLogged()) {
       url += '&user-id=' + auth.userId + '&token=' + auth.token
@@ -103,6 +111,7 @@ const Mapping: React.FunctionComponent = () => {
     fetch(url)
       .then((res) => res.json())
       .then((data) => {
+        if (generation !== rootsRequestGeneration.current) return
         const nextRoots = Array.isArray(data) ? data : []
         setTraceabilityRoots(nextRoots)
         if (!nextRoots.some((root) => String(root.id) === selectedRootId)) {

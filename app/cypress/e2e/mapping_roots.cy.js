@@ -132,6 +132,7 @@ describe('Native multi-root railway workflow', { defaultCommandTimeout: 20000 },
     cy.wait('@olderRootsSnapshot')
     cy.then(() => cy.contains('strong', '#' + requirementRootId + ' ·').should('not.exist'))
     cy.get('[aria-label="Close"]').last().click()
+    cy.then(() => cy.get('#select-active-traceability-root').find('option[value="' + requirementRootId + '"]').should('not.exist'))
     cy.get('#select-active-traceability-root').select('')
     cy.intercept('GET', '**/mapping/root/dynamic-view?*').as('allRootDynamicView')
     cy.get(constants.mapping.select_view_id).select('dynamic-view', { force: true })
