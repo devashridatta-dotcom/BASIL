@@ -108,6 +108,7 @@ export const MappingJustificationModal: React.FunctionComponent<MappingModalProp
             <TabContentBody hasPadding>
               <JustificationForm
                 api={api}
+                rootId={rootId}
                 formAction={modalAction}
                 formData={modalFormData}
                 formVerb={modalVerb}
