@@ -26,6 +26,8 @@ from db.models.ssh_key import SshKeyModel
 from db.models.notification import NotificationModel
 from db.models.justification import JustificationHistoryModel, JustificationModel
 from db.models.safety_assertion import SafetyAssertionHistoryModel, SafetyAssertionModel, SafetyAssertionWorkItemModel
+from db.models.traceability_root import TraceabilityRootModel
+from db.models.traceability_snippet import TraceabilitySnippetModel
 from db.models.document import DocumentHistoryModel, DocumentModel
 from db.models.document_document import DocumentDocumentModel, DocumentDocumentHistoryModel
 from db.models.comment import CommentModel
@@ -958,6 +960,11 @@ def get_query_string_args(args):
 
     permitted_keys = [
         "api-id",
+        "root-id",
+        "snippet-id",
+        "work-item-id",
+        "work-item-version",
+        "order-index",
         "artifact",
         "email",
         "filename",
@@ -12428,6 +12435,321 @@ class CustomActions(Resource):
         return api_response.return_ok()
 
 
+
+class TraceabilityRoots(Resource):
+    """Manage the ordered work-item roots for an API's traceability matrix."""
+    route = "/mapping/roots"
+
+    @api_response_decorator
+    @check_api_user_read_permission
+    def get(self, api: ApiModel = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        roots = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.api_id == api.id
+        ).order_by(TraceabilityRootModel.order_index, TraceabilityRootModel.id).all()
+        api_response.set_data([root.as_dict(dbi.session) for root in roots])
+        return api_response.return_ok()
+
+    @api_response_decorator
+    @check_api_user_write_permission
+    def post(self, api: ApiModel = None, user: UserModel = None,
+             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        data = request.get_json(force=True) or {}
+        work_item_type = str(data.get("work-item-type", "")).strip()
+        work_item_id = data.get("work-item-id")
+        work_item_version = data.get("work-item-version")
+        if work_item_type not in {"api", "document", "justification", "sw_requirement",
+                                  "test_specification", "test_case"}:
+            api_response.set_message("Unsupported work-item-type")
+            return api_response.return_bad_request()
+        try:
+            work_item_id = int(work_item_id)
+            if work_item_id <= 0:
+                raise ValueError()
+            if work_item_version not in (None, "", "latest"):
+                work_item_version = int(work_item_version)
+                if work_item_version < 1:
+                    raise ValueError()
+            else:
+                work_item_version = None
+        except (TypeError, ValueError):
+            api_response.set_message("work-item-id must be positive and work-item-version must be latest or a positive revision")
+            return api_response.return_bad_request()
+
+        try:
+            model, history_model = TraceabilityRootModel._models(work_item_type)
+        except ValueError:
+            api_response.set_message("Unsupported work-item-type")
+            return api_response.return_bad_request()
+        item = dbi.session.query(model).filter(model.id == work_item_id).first()
+        if item is None:
+            api_response.set_message("The requested work item does not exist")
+            return api_response.return_not_found()
+        if work_item_version is not None and dbi.session.query(history_model).filter(
+            history_model.id == work_item_id,
+            history_model.version == work_item_version,
+        ).first() is None:
+            api_response.set_message("The requested work-item revision does not exist")
+            return api_response.return_bad_request()
+
+        duplicate = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.api_id == api.id,
+            TraceabilityRootModel.work_item_type == work_item_type,
+            TraceabilityRootModel.work_item_id == work_item_id,
+            TraceabilityRootModel.work_item_version == work_item_version,
+        ).first()
+        if duplicate is not None:
+            api_response.set_message("This work-item revision is already a traceability root")
+            return api_response.return_conflict()
+
+        order_index = data.get("order-index")
+        try:
+            order_index = int(order_index) if order_index is not None else dbi.session.query(
+                TraceabilityRootModel).filter(TraceabilityRootModel.api_id == api.id).count()
+            if order_index < 0:
+                raise ValueError()
+        except (TypeError, ValueError):
+            api_response.set_message("order-index must be a non-negative integer")
+            return api_response.return_bad_request()
+
+        root = TraceabilityRootModel(
+            api_id=api.id, work_item_type=work_item_type,
+            work_item_id=work_item_id, work_item_version=work_item_version,
+            order_index=order_index,
+        )
+        dbi.session.add(root)
+        dbi.session.commit()
+        api_response.set_data(root.as_dict(dbi.session))
+        return api_response.return_created()
+
+    @api_response_decorator
+    @check_api_user_write_permission
+    def put(self, api: ApiModel = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        data = request.get_json(force=True) or {}
+        root = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.id == data.get("root-id"),
+            TraceabilityRootModel.api_id == api.id,
+        ).first()
+        if root is None:
+            return api_response.return_not_found()
+        if "work-item-version" in data:
+            version = data.get("work-item-version")
+            if version in (None, "", "latest"):
+                version = None
+            else:
+                try:
+                    version = int(version)
+                    if version < 1:
+                        raise ValueError()
+                except (TypeError, ValueError):
+                    api_response.set_message("work-item-version must be latest or a positive revision")
+                    return api_response.return_bad_request()
+                _, history_model = TraceabilityRootModel._models(root.work_item_type)
+                if dbi.session.query(history_model).filter(
+                    history_model.id == root.work_item_id,
+                    history_model.version == version,
+                ).first() is None:
+                    api_response.set_message("The requested work-item revision does not exist")
+                    return api_response.return_bad_request()
+            root.work_item_version = version
+        if "order-index" in data:
+            try:
+                root.order_index = int(data["order-index"])
+                if root.order_index < 0:
+                    raise ValueError()
+            except (TypeError, ValueError):
+                api_response.set_message("order-index must be a non-negative integer")
+                return api_response.return_bad_request()
+        dbi.session.commit()
+        api_response.set_data(root.as_dict(dbi.session))
+        return api_response.return_ok()
+
+    @api_response_decorator
+    @check_api_user_write_permission
+    def delete(self, api: ApiModel = None, user: UserModel = None,
+               dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        data = request.get_json(force=True) or {}
+        root = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.id == data.get("root-id"),
+            TraceabilityRootModel.api_id == api.id,
+        ).first()
+        if root is None:
+            return api_response.return_not_found()
+        # Mapping rows acquire root_id in the schema migration. Until then, do not
+        # silently delete a root that has snippet definitions.
+        if dbi.session.query(TraceabilitySnippetModel).filter(
+            TraceabilitySnippetModel.root_id == root.id
+        ).first() is not None:
+            api_response.set_message("Delete the root's snippets before deleting the root")
+            return api_response.return_conflict()
+        dbi.session.delete(root)
+        dbi.session.commit()
+        return api_response.return_ok()
+
+
+class WorkItemHistory(Resource):
+    """List the available revisions for a root's version picker."""
+    route = "/work-items/history"
+
+    @api_response_decorator
+    @check_api_user_read_permission
+    def get(self, api: ApiModel = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        args = get_query_string_args(request.args)
+        work_item_type = str(args.get("work_item_type", "")).strip()
+        work_item_id = parse_int(args.get("id"))
+        if work_item_id is None or work_item_id < 1:
+            api_response.set_message("id must be a positive integer")
+            return api_response.return_bad_request()
+        try:
+            _, history_model = TraceabilityRootModel._models(work_item_type)
+        except ValueError:
+            api_response.set_message("Unsupported work_item_type")
+            return api_response.return_bad_request()
+        rows = dbi.session.query(history_model).filter(
+            history_model.id == work_item_id
+        ).order_by(history_model.version.desc()).all()
+        result = []
+        for row in rows:
+            editor_id = getattr(row, "edited_by_id", getattr(row, "created_by_id", None))
+            editor = dbi.session.query(UserModel).filter(UserModel.id == editor_id).first() if editor_id else None
+            stamp = getattr(row, "updated_at", getattr(row, "created_at", None))
+            result.append({
+                "version": row.version,
+                "updated_at": stamp.strftime(Base.dt_format_str) if stamp else None,
+                "edited_by": editor.username if editor else "",
+            })
+        api_response.set_data(result)
+        return api_response.return_ok()
+
+
+class TraceabilityRootSpecification(Resource):
+    route = "/mapping/roots/specification"
+
+    @api_response_decorator
+    @check_api_user_read_permission
+    def get(self, api: ApiModel = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        args = get_query_string_args(request.args)
+        root = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.id == args.get("root-id"),
+            TraceabilityRootModel.api_id == api.id,
+        ).first()
+        if root is None:
+            return api_response.return_not_found()
+        if root.work_item_type != "document":
+            api_response.set_message("Only document roots have a text specification")
+            return api_response.return_bad_request()
+        item = root.resolve_work_item(dbi.session)
+        if item is None:
+            api_response.set_message("The selected document revision is unavailable")
+            return api_response.return_not_found()
+        specification = get_api_specification(item.get("url", ""))
+        if specification is None:
+            api_response.set_message("Unable to load the document text for this root")
+            return api_response.return_not_found()
+        api_response.set_data({
+            "root_id": root.id, "work_item_id": root.work_item_id,
+            "work_item_version": root.work_item_version,
+            "raw_specification": specification,
+        })
+        return api_response.return_ok()
+
+
+class TraceabilitySnippets(Resource):
+    route = "/mapping/roots/snippets"
+
+    @api_response_decorator
+    @check_api_user_read_permission
+    def get(self, api: ApiModel = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        args = get_query_string_args(request.args)
+        root = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.id == args.get("root-id"),
+            TraceabilityRootModel.api_id == api.id,
+            TraceabilityRootModel.work_item_type == "document",
+        ).first()
+        if root is None:
+            return api_response.return_not_found()
+        snippets = dbi.session.query(TraceabilitySnippetModel).filter(
+            TraceabilitySnippetModel.root_id == root.id
+        ).order_by(TraceabilitySnippetModel.offset, TraceabilitySnippetModel.id).all()
+        api_response.set_data([item.as_dict(dbi.session, full_data=True) for item in snippets])
+        return api_response.return_ok()
+
+    @api_response_decorator
+    @check_api_user_write_permission
+    def post(self, api: ApiModel = None, user: UserModel = None,
+             dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        data = request.get_json(force=True) or {}
+        root = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.id == data.get("root-id"),
+            TraceabilityRootModel.api_id == api.id,
+            TraceabilityRootModel.work_item_type == "document",
+        ).first()
+        if root is None:
+            return api_response.return_not_found()
+        section = data.get("section")
+        try:
+            offset = int(data.get("offset"))
+            if not isinstance(section, str) or offset < 0:
+                raise ValueError()
+        except (TypeError, ValueError):
+            api_response.set_message("section and a non-negative offset are required")
+            return api_response.return_bad_request()
+        snippet = TraceabilitySnippetModel(api.id, root.id, section, offset, user)
+        dbi.session.add(snippet)
+        dbi.session.commit()
+        api_response.set_data(snippet.as_dict(dbi.session, full_data=True))
+        return api_response.return_created()
+
+    @api_response_decorator
+    @check_api_user_write_permission
+    def put(self, api: ApiModel = None, user: UserModel = None,
+            dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        data = request.get_json(force=True) or {}
+        snippet = dbi.session.query(TraceabilitySnippetModel).filter(
+            TraceabilitySnippetModel.id == data.get("snippet-id"),
+            TraceabilitySnippetModel.api_id == api.id,
+        ).first()
+        if snippet is None:
+            return api_response.return_not_found()
+        if "section" in data:
+            if not isinstance(data["section"], str):
+                api_response.set_message("section must be text")
+                return api_response.return_bad_request()
+            snippet.section = data["section"]
+        if "offset" in data:
+            try:
+                snippet.offset = int(data["offset"])
+                if snippet.offset < 0:
+                    raise ValueError()
+            except (TypeError, ValueError):
+                api_response.set_message("offset must be a non-negative integer")
+                return api_response.return_bad_request()
+        snippet.edited_by = user
+        snippet.edited_by_id = user.id
+        snippet.updated_at = datetime.datetime.now()
+        dbi.session.commit()
+        api_response.set_data(snippet.as_dict(dbi.session, full_data=True))
+        return api_response.return_ok()
+
+    @api_response_decorator
+    @check_api_user_write_permission
+    def delete(self, api: ApiModel = None, user: UserModel = None,
+               dbi: db_orm.DbInterface = None, api_response: ApiResponse = None):
+        data = request.get_json(force=True) or {}
+        snippet = dbi.session.query(TraceabilitySnippetModel).filter(
+            TraceabilitySnippetModel.id == data.get("snippet-id"),
+            TraceabilitySnippetModel.api_id == api.id,
+        ).first()
+        if snippet is None:
+            return api_response.return_not_found()
+        dbi.session.delete(snippet)
+        dbi.session.commit()
+        return api_response.return_ok()
+
 class SafetyAssertions(Resource):
     route = "/safety-assertions"
 
@@ -12645,6 +12967,10 @@ api.add_resource(HTMLExportDownload, HTMLExportDownload.route)
 api.add_resource(Document, Document.route)
 api.add_resource(RemoteDocument, RemoteDocument.route)
 api.add_resource(Justification, Justification.route)
+api.add_resource(TraceabilityRoots, TraceabilityRoots.route)
+api.add_resource(WorkItemHistory, WorkItemHistory.route)
+api.add_resource(TraceabilityRootSpecification, TraceabilityRootSpecification.route)
+api.add_resource(TraceabilitySnippets, TraceabilitySnippets.route)
 api.add_resource(SafetyAssertions, SafetyAssertions.route)
 api.add_resource(SafetyAssertionWorkItems, SafetyAssertionWorkItems.route)
 api.add_resource(SwRequirement, SwRequirement.route)
