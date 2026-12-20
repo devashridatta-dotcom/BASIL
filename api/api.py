@@ -12595,6 +12595,7 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
         if specification is None:
             sections_by_root[root_key] = []
             unmapped_by_root[root_key] = []
+            stale_snippets_by_root[root_key] = []
             continue
 
         mapping = {_A: api.as_dict(), _SRs: [], _TSs: [], _TCs: [], _Js: [], _Ds: []}
