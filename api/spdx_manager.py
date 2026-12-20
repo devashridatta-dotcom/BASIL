@@ -741,7 +741,7 @@ class SPDXManager:
         """
         sbom_snippets = [item for item in self.sbom if isinstance(item, SPDXSnippet)]
         for curr_snippet in sbom_snippets:
-            if snippet.name == curr_snippet.name:
+            if snippet.name == curr_snippet.name and snippet.from_file.spdx_id == curr_snippet.from_file.spdx_id:
                 if (
                     snippet.byte_range.beginIntegerRange == curr_snippet.byte_range.beginIntegerRange
                     and snippet.byte_range.endIntegerRange == curr_snippet.byte_range.endIntegerRange
@@ -787,8 +787,15 @@ class SPDXManager:
         mapping_dict = self.clean_api_relation_dict(mapping_dict)
 
         # Read byte range values before stripping redundant fields
-        byte_range_begin = mapping_dict["offset"] + 1
-        byte_range_end = mapping_dict["offset"] + len(mapping_dict["section"]) + 1
+        item = root.resolve_work_item(dbsession) or {}
+        source = get_api_specification(item.get("url", "")) or ""
+        offset = mapping_dict["offset"]
+        section = mapping_dict["section"]
+        if not section:
+            return root_file
+        byte_range_begin = len(source[:offset].encode("utf-8")) + 1
+        byte_range_end = byte_range_begin + len(section.encode("utf-8")) - 1
+        mapping_dict["range_match"] = source[offset:offset + len(section)] == section
         snippet_annotation_dict = self.clean_snippet_annotation_dict(dict(mapping_dict))
 
         snippet_id = f"spdx:snippet:api:{api_id}:{self.getSnippetIndex()}"
@@ -1619,7 +1626,7 @@ class SPDXManager:
         if mapping_to == ApiTestSpecificationModel.__tablename__:
             test_specification_test_cases = (
                 dbsession.query(TestSpecificationTestCaseModel)
-                .filter(TestSpecificationTestCaseModel.test_specification_mapping_api_id == mapping_id)
+                .filter(TestSpecificationTestCaseModel.test_specification_mapping_root_id == mapping_id)
                 .all()
             )
         elif mapping_to == SwRequirementTestSpecificationModel.__tablename__:

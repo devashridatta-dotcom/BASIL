@@ -13,7 +13,7 @@ from sqlalchemy.orm import mapped_column
 
 
 class ApiTestCaseModel(Base):
-    __tablename__ = "test_case_mapping_api"
+    __tablename__ = "test_case_mapping_root"
     extend_existing = True
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
@@ -158,7 +158,7 @@ def receive_before_delete(mapper, connection, target):
 
 
 class ApiTestCaseHistoryModel(Base):
-    __tablename__ = 'test_case_mapping_api_history'
+    __tablename__ = 'test_case_mapping_root_history'
     extend_existing = True
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     id: Mapped[int] = mapped_column(Integer())

@@ -13,7 +13,7 @@ from sqlalchemy.orm import mapped_column
 
 
 class ApiDocumentModel(Base):
-    __tablename__ = "document_mapping_api"
+    __tablename__ = "document_mapping_root"
     extend_existing = True
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
@@ -108,7 +108,7 @@ class ApiDocumentModel(Base):
 
         # Documents
         docs = db_session.query(DocumentDocumentModel).filter(
-            DocumentDocumentModel.document_mapping_api_id == self.id
+            DocumentDocumentModel.document_mapping_root_id == self.id
         ).all()
         if len(docs) > 0:
             docs_coverage = sum([x.get_waterfall_coverage(db_session) for x in docs])
@@ -136,12 +136,12 @@ class ApiDocumentModel(Base):
         db_session.commit()
 
         doc_docs = db_session.query(DocumentDocumentModel).filter(
-            DocumentDocumentModel.document_mapping_api_id == self.id
+            DocumentDocumentModel.document_mapping_root_id == self.id
         ).all()
 
         for doc_doc in doc_docs:
             doc_doc.fork(
-                new_document_mapping_api=new_api_document,
+                new_document_mapping_root=new_api_document,
                 new_document_mapping_document=None,
                 db_session=db_session
             )
@@ -200,7 +200,7 @@ def receive_before_delete(mapper, connection, target):
 
 
 class ApiDocumentHistoryModel(Base):
-    __tablename__ = "document_mapping_api_history"
+    __tablename__ = "document_mapping_root_history"
     extend_existing = True
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     id: Mapped[int] = mapped_column(Integer())

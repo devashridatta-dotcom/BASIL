@@ -130,7 +130,6 @@ export const APIForm: React.FunctionComponent<APIFormProps> = ({
     }
   }, [libraryVersionValue])
 
-
   const validateImplementationFileRow = (val: unknown): Constants.validate => {
     const s = String(val ?? '').trim()
     if (s === '' || /^\d+$/.test(s)) return 'success'

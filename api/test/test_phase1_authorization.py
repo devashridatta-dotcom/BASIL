@@ -20,8 +20,7 @@ def _context(client, client_db, user_authentication, tmp_path):
     user = client_db.session.query(UserModel).filter_by(id=auth["user-id"]).one()
     source = tmp_path / "authorization-root.txt"
     source.write_text("alpha beta gamma")
-    component = ApiModel("phase1-authorization", "railway", "1.0", str(source),
-                         "test", "", "", 0, 0, "", user)
+    component = ApiModel("phase1-authorization", "railway", "1.0", "test", "", "", 0, 0, "", user)
     document = DocumentModel("Authorization source", "Root access test", "file", "",
                              str(source), "", 0, 1, user)
     client_db.session.add_all([component, document])
@@ -107,7 +106,7 @@ def test_component_copy_requires_a_writer_account_and_source_read_permission(
         response = client.post("/apis", json={
             **credentials, "api-id": component.id, "action": "fork", "api": component.api,
             "library": component.library, "library-version": "2.0-denied",
-            "category": component.category, "raw-specification-url": component.raw_specification_url,
+            "category": component.category,
             "implementation-file": "", "implementation-file-from-row": 0,
             "implementation-file-to-row": 0, "tags": "",
         })
@@ -128,9 +127,9 @@ def test_existing_search_apis_can_supply_work_items_for_root_selection(
     requirement = SwRequirementModel(term + " requirement", "Searchable existing requirement.", user)
     other_requirement = SwRequirementModel("Unrelated requirement", "Not a search match.", user)
     document = DocumentModel(term + " document", "Searchable existing document.", "file", "",
-                             component.raw_specification_url, "", 0, 1, user)
+                             str(tmp_path / "authorization-root.txt"), "", 0, 1, user)
     other_document = DocumentModel("Unrelated document", "Not a search match.", "file", "",
-                                   component.raw_specification_url, "", 0, 1, user)
+                                   str(tmp_path / "authorization-root.txt"), "", 0, 1, user)
     client_db.session.add_all([requirement, other_requirement, document, other_document])
     client_db.session.commit()
     for endpoint, item_type, item in (

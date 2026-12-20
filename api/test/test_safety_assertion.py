@@ -69,8 +69,7 @@ def test_associate_assertion_with_work_item_and_query_usage(
     ).one()
     assertion = SafetyAssertionModel("QM", "The watchdog remains active.", user)
     work_item = SwRequirementModel("Watchdog requirement", "The watchdog remains active.", user)
-    api = ApiModel("safety-usage-api", "test-library", "1.0", "",
-                   "test-category", "", "", 0, 0, "", user)
+    api = ApiModel("safety-usage-api", "test-library", "1.0", "test-category", "", "", 0, 0, "", user)
     client_db.session.add_all([assertion, work_item, api])
     client_db.session.commit()
     root = TraceabilityRootModel(
@@ -133,8 +132,7 @@ def test_revision_links_remain_pinned_and_can_be_removed(
 ):
     auth = _auth(user_authentication)
     user = client_db.session.query(UserModel).filter_by(id=auth["user-id"]).one()
-    component = ApiModel("railway-pinned-assertion", "railway", "1.0", "",
-                         "test", "", "", 0, 0, "", user)
+    component = ApiModel("railway-pinned-assertion", "railway", "1.0", "test", "", "", 0, 0, "", user)
     client_db.session.add(component)
     client_db.session.commit()
     created = client.post(_URL, json={
@@ -242,10 +240,8 @@ def test_usage_includes_deeply_nested_work_items_and_excludes_other_components(
 ):
     auth = _auth(user_authentication)
     user = client_db.session.query(UserModel).filter_by(id=auth["user-id"]).one()
-    component = ApiModel("railway-nested-usage", "railway", "1.0", "",
-                         "test", "", "", 0, 0, "", user)
-    other = ApiModel("unrelated-usage", "railway", "1.0", "",
-                     "test", "", "", 0, 0, "", user)
+    component = ApiModel("railway-nested-usage", "railway", "1.0", "test", "", "", 0, 0, "", user)
+    other = ApiModel("unrelated-usage", "railway", "1.0", "test", "", "", 0, 0, "", user)
     requirements = [
         SwRequirementModel(f"Nested braking requirement {index}", "Railway test.", user)
         for index in range(3)
@@ -295,8 +291,7 @@ def test_same_assertion_can_be_reused_across_work_item_types(
     user = client_db.session.query(UserModel).filter_by(id=auth["user-id"]).one()
     source = tmp_path / "railway-reuse.txt"
     source.write_text("Braking evidence remains applicable.")
-    component = ApiModel("assertion-reuse", "railway", "1.0", str(source),
-                         "test", "", "", 0, 0, "", user)
+    component = ApiModel("assertion-reuse", "railway", "1.0", "test", "", "", 0, 0, "", user)
     requirement = SwRequirementModel("Reusable braking requirement", "Maintain stopping margin.", user)
     document = DocumentModel("Braking evidence", "Railway review record", "file", "",
                              str(source), "", 0, 1, user)
@@ -336,8 +331,7 @@ def test_assertion_and_work_item_revisions_keep_independent_immutable_associatio
 ):
     auth = _auth(user_authentication)
     user = client_db.session.query(UserModel).filter_by(id=auth["user-id"]).one()
-    component = ApiModel("assertion-revision-matrix", "railway", "1.0", "",
-                         "test", "", "", 0, 0, "", user)
+    component = ApiModel("assertion-revision-matrix", "railway", "1.0", "test", "", "", 0, 0, "", user)
     requirement = SwRequirementModel("Versioned braking requirement", "Original stopping margin.", user)
     assertion = SafetyAssertionModel("SIL-4", "Original braking determination.", user)
     client_db.session.add_all([component, requirement, assertion])
@@ -388,8 +382,7 @@ def test_component_copy_preserves_work_item_assertions_without_reasserting_compo
     user = client_db.session.query(UserModel).filter_by(id=auth["user-id"]).one()
     source = tmp_path / "copy-assertions.txt"
     source.write_text("Braking supervision requirement.")
-    component = ApiModel("assertion-copy-" + operation, "railway", "1.0", str(source),
-                         "test", "", "", 0, 0, "", user)
+    component = ApiModel("assertion-copy-" + operation, "railway", "1.0", "test", "", "", 0, 0, "", user)
     requirement = SwRequirementModel("Copied braking requirement", "Maintain braking supervision.", user)
     assertion = SafetyAssertionModel("SIL-4", "The original revision was reviewed.", user)
     client_db.session.add_all([component, requirement, assertion])
@@ -414,7 +407,7 @@ def test_component_copy_preserves_work_item_assertions_without_reasserting_compo
         copied = client.post("/apis", json={
             **auth, "api-id": component.id, "action": "fork", "api": component.api,
             "library": component.library, "library-version": "2.0",
-            "category": component.category, "raw-specification-url": str(source),
+            "category": component.category,
             "implementation-file": "", "implementation-file-from-row": 0,
             "implementation-file-to-row": 0, "tags": "",
         })

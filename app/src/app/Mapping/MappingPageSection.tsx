@@ -697,8 +697,12 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
             setManageRootsOpen(false)
             if (type === 'justification') setJModalInfo(true, 'add', api, snippet.section, snippet.offset, [], -1)
             else {
-              const open = { 'sw-requirement': setSrModalInfo, 'test-specification': setTsModalInfo,
-                'test-case': setTcModalInfo, document: setDocModalInfo }[type]
+              const open = {
+                'sw-requirement': setSrModalInfo,
+                'test-specification': setTsModalInfo,
+                'test-case': setTcModalInfo,
+                document: setDocModalInfo
+              }[type]
               open?.(true, false, 'add', api, snippet.section, snippet.offset, Constants._A, [], -1, '')
             }
           }}

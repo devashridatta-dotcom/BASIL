@@ -16,7 +16,7 @@ from spdx_manager import SPDXManager, SPDXSnippet
 def _context(client_db, user_authentication, tmp_path):
     auth = {"user-id": user_authentication.json["id"], "token": user_authentication.json["token"]}
     user = client_db.session.get(UserModel, auth["user-id"])
-    component = ApiModel("railway-multiple-roots", "railway", "1", "", "test", "", "", 0, 0, "", user)
+    component = ApiModel("railway-multiple-roots", "railway", "1", "test", "", "", 0, 0, "", user)
     requirement = SwRequirementModel("Maintain stopping margin", "Emergency braking supervision.", user)
     client_db.session.add_all([component, requirement])
     client_db.session.flush()

@@ -140,9 +140,9 @@ class TraceabilityGenerator:
             children = document.get("documents", []) or []
             if not children:
                 continue
-            parent_mapping_api = new_api_document
+            parent_mapping_root = new_api_document
             self._generate_nested_documents(
-                parent_mapping_api=parent_mapping_api,
+                parent_mapping_root=parent_mapping_root,
                 parent_mapping_document=None,
                 children_documents=children,
                 snippet=snippet,
@@ -182,7 +182,7 @@ class TraceabilityGenerator:
 
     def _generate_nested_documents(
         self,
-        parent_mapping_api: Optional[ApiDocumentModel],
+        parent_mapping_root: Optional[ApiDocumentModel],
         parent_mapping_document: Optional[DocumentDocumentModel],
         children_documents: List[dict],
         snippet: dict,
@@ -197,7 +197,7 @@ class TraceabilityGenerator:
             mapped_child_doc = self._get_or_create_document(child)
             link = DocumentDocumentModel(
                 document_mapping_document=parent_mapping_document,
-                document_mapping_api=parent_mapping_api,
+                document_mapping_root=parent_mapping_root,
                 document=mapped_child_doc,
                 section=snippet["section"],
                 offset=snippet["offset"],
@@ -211,7 +211,7 @@ class TraceabilityGenerator:
             grand_children = child.get("documents", []) or []
             if grand_children:
                 self._generate_nested_documents(
-                    parent_mapping_api=None,
+                    parent_mapping_root=None,
                     parent_mapping_document=link,
                     children_documents=grand_children,
                     snippet=snippet,
@@ -245,7 +245,7 @@ class TraceabilityGenerator:
             for ts in test_specifications:
                 ts_model = self._get_or_create_test_specification(test_specification_dict=ts)
                 ts_link = SwRequirementTestSpecificationModel(
-                    sw_requirement_mapping_api=new_api_software_requirement,
+                    sw_requirement_mapping_root=new_api_software_requirement,
                     sw_requirement_mapping_sw_requirement=None,
                     test_specification=ts_model,
                     coverage=ts.get("coverage", 0),
@@ -261,7 +261,7 @@ class TraceabilityGenerator:
             for tc in test_cases:
                 tc_model = self._get_or_create_test_case(test_case_dict=tc)
                 tc_link = SwRequirementTestCaseModel(
-                    sw_requirement_mapping_api=new_api_software_requirement,
+                    sw_requirement_mapping_root=new_api_software_requirement,
                     sw_requirement_mapping_sw_requirement=None,
                     test_case=tc_model,
                     coverage=tc.get("coverage", 0),
@@ -274,9 +274,9 @@ class TraceabilityGenerator:
             children = software_requirement.get("software_requirements", []) or []
             if not children:
                 continue
-            parent_mapping_api = new_api_software_requirement
+            parent_mapping_root = new_api_software_requirement
             self._generate_nested_sw_requirements(
-                parent_mapping_api=parent_mapping_api,
+                parent_mapping_root=parent_mapping_root,
                 parent_mapping_sw_requirement=None,
                 children_sw_requirements=children,
             )
@@ -302,7 +302,7 @@ class TraceabilityGenerator:
 
     def _generate_nested_sw_requirements(
         self,
-        parent_mapping_api: Optional[ApiSwRequirementModel],
+        parent_mapping_root: Optional[ApiSwRequirementModel],
         parent_mapping_sw_requirement: Optional[SwRequirementSwRequirementModel],
         children_sw_requirements: List[dict],
     ) -> List[SwRequirementSwRequirementModel]:
@@ -315,7 +315,7 @@ class TraceabilityGenerator:
         for child in children_sw_requirements:
             mapped_child_sw = self._get_or_create_software_requirement(software_requirement_dict=child)
             link = SwRequirementSwRequirementModel(
-                sw_requirement_mapping_api=parent_mapping_api,
+                sw_requirement_mapping_root=parent_mapping_root,
                 sw_requirement_mapping_sw_requirement=parent_mapping_sw_requirement,
                 sw_requirement=mapped_child_sw,
                 coverage=child.get("coverage", 0),
@@ -330,7 +330,7 @@ class TraceabilityGenerator:
             for ts in test_specifications:
                 ts_model = self._get_or_create_test_specification(test_specification_dict=ts)
                 ts_link = SwRequirementTestSpecificationModel(
-                    sw_requirement_mapping_api=None,
+                    sw_requirement_mapping_root=None,
                     sw_requirement_mapping_sw_requirement=link,
                     test_specification=ts_model,
                     coverage=ts.get("coverage", 0),
@@ -344,7 +344,7 @@ class TraceabilityGenerator:
             for tc in test_cases:
                 tc_model = self._get_or_create_test_case(test_case_dict=tc)
                 tc_link = SwRequirementTestCaseModel(
-                    sw_requirement_mapping_api=None,
+                    sw_requirement_mapping_root=None,
                     sw_requirement_mapping_sw_requirement=link,
                     test_case=tc_model,
                     coverage=tc.get("coverage", 0),
@@ -356,7 +356,7 @@ class TraceabilityGenerator:
             grand_children = child.get("software_requirements", []) or []
             if grand_children:
                 self._generate_nested_sw_requirements(
-                    parent_mapping_api=None,
+                    parent_mapping_root=None,
                     parent_mapping_sw_requirement=link,
                     children_sw_requirements=grand_children,
                 )
