@@ -155,7 +155,7 @@ export const SectionForm: React.FunctionComponent<SectionFormProps> = ({
       <CodeBlock className='code-block-bg-green code-fixed-height'>
         <CodeBlockCode>
           <div onMouseUp={() => handleSectionValueChange()} id={'input-raw-specification'} data-offset={offsetValue}>
-            {api['raw_specification']}
+            {rawSpecification}
           </div>
         </CodeBlockCode>
       </CodeBlock>
