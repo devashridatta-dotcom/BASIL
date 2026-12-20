@@ -411,6 +411,7 @@ DECLARE
     old_name TEXT;
     new_name TEXT;
     item RECORD;
+    unrooted BOOLEAN;
 BEGIN
     FOREACH old_name IN ARRAY ARRAY[
         'sw_requirement_mapping_api', 'sw_requirement_mapping_api_history',
@@ -453,11 +454,22 @@ BEGIN
                        replace(item.relname, '_mapping_api', '_mapping_root'));
     END LOOP;
 
+    FOREACH new_name IN ARRAY ARRAY[
+        'sw_requirement_mapping_root', 'test_specification_mapping_root',
+        'test_case_mapping_root', 'justification_mapping_root', 'document_mapping_root'
+    ] LOOP
+        EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I WHERE root_id IS NULL)', new_name) INTO unrooted;
+        IF unrooted THEN
+            RAISE EXCEPTION 'Mappings in % have no traceability root; assign a source before upgrading', new_name;
+        END IF;
+    END LOOP;
+
     -- Mapping discriminator values in comments and test-run records must follow
     -- the table renames just as their integer foreign keys do.
     FOR item IN
         SELECT table_name, column_name FROM information_schema.columns
         WHERE table_schema = current_schema()
+          AND table_name IN ('comments', 'test_runs')
           AND column_name IN ('parent_table', 'mapping_to', 'relation_to', 'mapping_table')
           AND data_type IN ('text', 'character varying')
     LOOP

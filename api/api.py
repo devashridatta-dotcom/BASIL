@@ -95,7 +95,6 @@ from api_utils import (
     combine_tmt_path,
     delete_user_avatar,
     document_to_html,
-    extend_unmapped_sections_for_auto_fix,
     get_api_specification,
     get_custom_actions,
     get_html_email_body_from_template,
@@ -4776,6 +4775,115 @@ class ApiSpecificationsMapping(Resource):
             "roots": matrix["roots"], "total_coverage": matrix["total_coverage"],
         })
         return api_response.return_ok()
+
+
+def build_root_dynamic_view(dbi, api, root_id, api_specification, is_document=True):
+    def _group_mappings(mapping_rows, work_item_key, work_item_id_field):
+        """Group mapping rows by work item ID, collecting snippets."""
+        groups = {}
+        for row in mapping_rows:
+            row_dict = row.as_dict(db_session=dbi.session)
+            if not is_document:
+                row_dict["offset"] = 0
+                row_dict["section"] = api_specification
+            current_offset = row_dict["offset"]
+            current_section = row_dict["section"]
+            match = (
+                api_specification[current_offset: current_offset + len(current_section)]
+                == current_section
+            )
+            wi_id = row_dict[work_item_key]["id"]
+            snippet = {
+                "section": row_dict["section"],
+                "offset": row_dict["offset"],
+                "relation_id": row_dict["relation_id"],
+                "coverage": row_dict["coverage"],
+                "covered": row_dict.get("covered", row_dict["coverage"]),
+                "match": match,
+                "__tablename__": row_dict["__tablename__"],
+                "root_id": root_id,
+            }
+            if wi_id not in groups:
+                groups[wi_id] = {
+                    work_item_key: row_dict[work_item_key],
+                    "snippets": [],
+                    "created_by": row_dict.get("created_by", ""),
+                }
+                if "version" in row_dict:
+                    groups[wi_id]["version"] = row_dict["version"]
+            groups[wi_id]["snippets"].append(snippet)
+        return list(groups.values())
+
+    sr_rows = (
+        dbi.session.query(ApiSwRequirementModel)
+        .filter(ApiSwRequirementModel.api_id == api.id, ApiSwRequirementModel.root_id == root_id)
+        .order_by(ApiSwRequirementModel.offset.asc())
+        .all()
+    )
+    grouped_srs = _group_mappings(sr_rows, _SR, "sw_requirement_id")
+    for sr_group in grouped_srs:
+        for snippet in sr_group["snippets"]:
+            if snippet["match"]:
+                dummy_srm = {
+                    "relation_id": snippet["relation_id"],
+                    "__tablename__": snippet["__tablename__"],
+                }
+                children = get_sw_requirement_children(dbi, dummy_srm)
+                snippet[_SRs] = children.get(_SRs, [])
+                snippet[_TSs] = children.get(_TSs, [])
+                snippet[_TCs] = children.get(_TCs, [])
+
+    ts_rows = (
+        dbi.session.query(ApiTestSpecificationModel)
+        .filter(ApiTestSpecificationModel.api_id == api.id, ApiTestSpecificationModel.root_id == root_id)
+        .order_by(ApiTestSpecificationModel.offset.asc())
+        .all()
+    )
+    grouped_tss = _group_mappings(ts_rows, _TS, "test_specification_id")
+
+    tc_rows = (
+        dbi.session.query(ApiTestCaseModel)
+        .filter(ApiTestCaseModel.api_id == api.id, ApiTestCaseModel.root_id == root_id)
+        .order_by(ApiTestCaseModel.offset.asc())
+        .all()
+    )
+    grouped_tcs = _group_mappings(tc_rows, _TC, "test_case_id")
+
+    j_rows = (
+        dbi.session.query(ApiJustificationModel)
+        .filter(ApiJustificationModel.api_id == api.id, ApiJustificationModel.root_id == root_id)
+        .order_by(ApiJustificationModel.offset.asc())
+        .all()
+    )
+    grouped_js = _group_mappings(j_rows, _J, "justification_id")
+
+    doc_rows = (
+        dbi.session.query(ApiDocumentModel)
+        .filter(ApiDocumentModel.api_id == api.id, ApiDocumentModel.root_id == root_id)
+        .order_by(ApiDocumentModel.offset.asc())
+        .all()
+    )
+    grouped_docs = _group_mappings(doc_rows, _D, "document_id")
+    for doc_group in grouped_docs:
+        for snippet in doc_group["snippets"]:
+            if snippet["match"]:
+                dummy_dm = {
+                    "relation_id": snippet["relation_id"],
+                    "__tablename__": snippet["__tablename__"],
+                }
+                children = get_document_children(dbi, dummy_dm)
+                snippet[_Ds] = children.get(_Ds, [])
+
+    ret = {
+        "specification": api_specification,
+        _SRs: grouped_srs,
+        _TSs: grouped_tss,
+        _TCs: grouped_tcs,
+        _Js: grouped_js,
+        _Ds: grouped_docs,
+    }
+
+    return ret
 
 
 class ApiDynamicViewMapping(Resource):

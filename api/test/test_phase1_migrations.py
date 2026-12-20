@@ -15,9 +15,9 @@ from db.models.traceability_root import TraceabilityRootModel
 from db.models.user import UserModel
 
 
-@pytest.mark.parametrize("existing_custom_root", [False, True])
+@pytest.mark.parametrize("existing_custom_root,missing_source", [(False, False), (True, False), (False, True)])
 def test_consolidated_upgrade_backfills_preserves_history_and_is_idempotent(
-    client_db, tmp_path, existing_custom_root
+    client_db, tmp_path, existing_custom_root, missing_source
 ):
     schema = "upgrade_" + uuid4().hex
     source = tmp_path / "railway-source.txt"
@@ -69,12 +69,13 @@ def test_consolidated_upgrade_backfills_preserves_history_and_is_idempotent(
                 "SELECT table_name, column_name FROM information_schema.columns "
                 "WHERE table_schema = :schema AND column_name LIKE '%mapping_root_id'"
             ), {"schema": schema}).all():
+                legacy_column = column.replace("_mapping_root_id", "_mapping_api_id")
                 connection.exec_driver_sql(
-                    f'ALTER TABLE "{table}" RENAME COLUMN "{column}" TO "{column.replace("_mapping_root_id", "_mapping_api_id")}"'
+                    f'ALTER TABLE "{table}" RENAME COLUMN "{column}" TO "{legacy_column}"'
                 )
             for table in ("apis", "apis_history"):
                 connection.exec_driver_sql(f'ALTER TABLE "{table}" ADD COLUMN raw_specification_url TEXT NOT NULL DEFAULT \'\'')
-                connection.execute(text(f'UPDATE "{table}" SET raw_specification_url = :url'), {"url": str(source)})
+                connection.execute(text(f'UPDATE "{table}" SET raw_specification_url = :url'), {"url": "" if missing_source else str(source)})
             if not existing_custom_root:
                 for table in ("sw_requirement", "test_specification", "test_case", "justification", "document"):
                     for suffix in ("", "_history"):
@@ -83,6 +84,18 @@ def test_consolidated_upgrade_backfills_preserves_history_and_is_idempotent(
                               "safety_assertion_work_item", "safety_assertions_history", "safety_assertions"):
                     connection.exec_driver_sql(f'DROP TABLE "{table}"')
             connection.commit()
+
+            if missing_source:
+                with pytest.raises(Exception, match="have no traceability root"):
+                    with connection.connection.cursor() as cursor:
+                        cursor.execute(migration.read_text())
+                connection.connection.rollback()
+                connection.rollback()
+                assert connection.execute(text(
+                    "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = :schema "
+                    "AND table_name IN ('apis', 'apis_history') AND column_name = 'raw_specification_url'"
+                ), {"schema": schema}).scalar_one() == 2
+                return
 
             for _ in range(2):
                 with connection.connection.cursor() as cursor:

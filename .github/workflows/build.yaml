@@ -79,6 +79,7 @@ jobs:
     name: Upgrade an original BASIL installation to native roots
     runs-on: ubuntu-24.04
     env:
+      TEST_RUNS_BASE_DIR: /tmp/basil-upgrade-test-runs
       BASIL_DB_PASSWORD: test_password
       BASIL_DB_PORT: 5432
       BASIL_TESTING: '1'

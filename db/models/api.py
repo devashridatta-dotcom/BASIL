@@ -160,7 +160,10 @@ class ApiModel(Base):
             item = root.resolve_work_item(session) or {}
             title = item.get("title", item.get("description", "Unavailable work item"))
             revision = str(root.work_item_version) if root.work_item_version is not None else "latest"
-            root_rows.append(_h.escape(f"Root {root.id}: {root.work_item_type} {root.work_item_id} / revision {revision}: {title} / {item.get('url', '')}"))
+            root_rows.append(_h.escape(
+                f"Root {root.id}: {root.work_item_type} {root.work_item_id} / revision {revision}: "
+                f"{title} / {item.get('url', '')}"
+            ))
         ref_url = "<br>".join(root_rows) if roots else "No traceability roots"
 
         html = f"<div id='api-{self.id}' style='margin-bottom:24px;'>"

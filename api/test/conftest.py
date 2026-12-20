@@ -1,4 +1,3 @@
-from component_fixtures import make_component_fixture
 import logging
 import os
 import tempfile
@@ -8,6 +7,7 @@ import pytest
 import string
 import random
 from api import api
+from component_fixtures import make_component_fixture
 from db import db_orm
 from db.models.api_sw_requirement import ApiSwRequirementModel
 from db.models.db_base import Base
