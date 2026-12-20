@@ -2,8 +2,9 @@ from http import HTTPStatus
 
 from db.models.api import ApiModel
 from db.models.document import DocumentModel
-from db.models.safety_assertion import SafetyAssertionModel
 from db.models.traceability_root import TraceabilityRootModel
+from db.models.api_sw_requirement import ApiSwRequirementModel, ApiSwRequirementHistoryModel
+from db.models.sw_requirement import SwRequirementModel
 from db.models.traceability_snippet import TraceabilitySnippetHistoryModel, TraceabilitySnippetModel
 from db.models.user import UserModel
 
@@ -112,3 +113,31 @@ def test_document_root_specification_and_versioned_snippets(
         **auth, "api-id": api.id, "snippet-id": snippet_id,
     })
     assert response.status_code == HTTPStatus.OK
+
+
+
+def test_mapping_can_be_scoped_to_a_traceability_root(
+    client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    user = client_db.session.query(UserModel).filter_by(
+        id=user_authentication.json["id"]).one()
+    root = TraceabilityRootModel(
+        api_id=api.id, work_item_type="document",
+        work_item_id=document.id, work_item_version=None, order_index=0,
+    )
+    requirement = SwRequirementModel("Railway root mapping", "A root-scoped requirement.", user)
+    client_db.session.add_all([root, requirement])
+    client_db.session.flush()
+    mapping = ApiSwRequirementModel(
+        api, requirement, "Railway safety requirement section.", 0, 100, user,
+        root_id=root.id,
+    )
+    client_db.session.add(mapping)
+    client_db.session.commit()
+
+    assert mapping.root_id == root.id
+    assert mapping.as_dict(db_session=client_db.session)["root_id"] == root.id
+    history = client_db.session.query(ApiSwRequirementHistoryModel).filter_by(
+        id=mapping.id).one()
+    assert history.root_id == root.id
