@@ -144,6 +144,7 @@ export const MappingSwRequirementModal: React.FunctionComponent<MappingSwRequire
           <TabContentBody hasPadding>
             <SwRequirementForm
               api={api}
+                rootId={rootId}
               formAction={modalAction}
               formData={modalFormData}
               formVerb={modalVerb}
