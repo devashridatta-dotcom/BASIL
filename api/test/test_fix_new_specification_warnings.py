@@ -1,3 +1,5 @@
+from component_fixtures import root_id_for_component
+from component_fixtures import make_component_fixture
 import os
 import tempfile
 from http import HTTPStatus
@@ -5,7 +7,6 @@ from http import HTTPStatus
 import pytest
 
 from conftest import UT_USER_EMAIL
-from db.models.api import ApiModel
 from db.models.api_document import ApiDocumentModel
 from db.models.api_justification import ApiJustificationModel
 from db.models.api_sw_requirement import ApiSwRequirementModel
@@ -39,7 +40,7 @@ _SHIFTED_SPEC = f'NEW_HEADER {_SECTION_A} {_SECTION_B} {_SECTION_C} {_SECTION_D}
 
 def _query_args(authentication, component_id):
     return {
-        "id": component_id, "user-id": authentication.json["id"],
+        "id": component_id, "root-id": root_id_for_component(component_id), "user-id": authentication.json["id"],
         "token": authentication.json["token"],
     }
 
@@ -52,7 +53,7 @@ def _write_spec_file(content):
 
 
 def _create_api(dbi, user, spec_path, utilities):
-    api = ApiModel(
+    api = make_component_fixture(
         _UT_API_NAME + '#' + utilities.generate_random_hex_string8(),
         _UT_API_LIBRARY, _UT_API_LIBRARY_VERSION, spec_path,
         _UT_API_CATEGORY, utilities.generate_random_hex_string8(),
@@ -290,7 +291,7 @@ def test_specification_operations_validate_component_ids(
 
 
 @pytest.mark.parametrize("endpoint", [_CHECK_URL, _FIX_WARNINGS_URL])
-def test_legacy_specification_operations_do_not_mix_configured_roots(
+def test_specification_operations_require_explicit_root_selection(
     client, client_db, user_authentication, api_with_all_mappings, endpoint
 ):
     fixture = api_with_all_mappings
@@ -301,8 +302,10 @@ def test_legacy_specification_operations_do_not_mix_configured_roots(
     client_db.session.add(root)
     client_db.session.commit()
     _shift_spec(fixture)
-    response = client.get(endpoint, query_string=_query_args(user_authentication, fixture["api"].id))
-    assert response.status_code == HTTPStatus.CONFLICT
+    query = _query_args(user_authentication, fixture["api"].id)
+    query.pop("root-id")
+    response = client.get(endpoint, query_string=query)
+    assert response.status_code == HTTPStatus.BAD_REQUEST
     client_db.session.expire_all()
     for key, section in (("sr_map", _SECTION_A), ("ts_map", _SECTION_B),
                          ("tc_map", _SECTION_C), ("j_map", _SECTION_D), ("doc_map", _SECTION_E)):
@@ -337,25 +340,16 @@ def test_specification_operations_report_unavailable_sources(
     assert response.status_code == HTTPStatus.NOT_FOUND
 
 
-def test_migrated_single_document_root_preserves_the_legacy_repair_workflow(
+def test_repair_does_not_guess_between_repeated_text_occurrences(
     client, client_db, user_authentication, api_with_all_mappings
 ):
     fixture = api_with_all_mappings
-    user = client_db.session.query(UserModel).filter_by(id=user_authentication.json["id"]).one()
-    document = DocumentModel(
-        f"BASIL legacy root for API {fixture['api'].id}", "Legacy reference document",
-        "file", "", fixture["spec_path"], "", 0, 1, user,
-    )
-    client_db.session.add(document)
-    client_db.session.flush()
-    client_db.session.add(TraceabilityRootModel(
-        api_id=fixture["api"].id, work_item_type="document",
-        work_item_id=document.id, work_item_version=None, order_index=0,
-    ))
-    client_db.session.commit()
-    _shift_spec(fixture)
+    with open(fixture["spec_path"], "w") as source:
+        source.write("DUPLICATE " + _SECTION_A + " DUPLICATE " + _SECTION_A)
     query = _query_args(user_authentication, fixture["api"].id)
-    assert client.get(_CHECK_URL, query_string=query).status_code == HTTPStatus.OK
+    checked = client.get(_CHECK_URL, query_string=query)
+    assert checked.status_code == HTTPStatus.OK
+    assert fixture["sr_map"].id in {item["id"] for item in checked.json["sw-requirements"]["ko"]}
     assert client.get(_FIX_WARNINGS_URL, query_string=query).status_code == HTTPStatus.OK
     client_db.session.expire_all()
-    assert fixture["sr_map"].offset == _expected_new_offset(_SECTION_A)
+    assert fixture["sr_map"].offset == _expected_old_offset(_SECTION_A)

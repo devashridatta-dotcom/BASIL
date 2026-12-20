@@ -24,7 +24,7 @@ async function main() {
   const results = await cypress.run({
     browser: 'chrome',
     spec: assigned.join(','),
-    env: { failFast: true }
+    env: { FAIL_FAST_ENABLED: false }
   })
   const runs = Array.isArray(results.runs) ? results.runs : []
   const expected = new Set(assigned.map(filename => path.resolve(filename)))
@@ -47,7 +47,8 @@ async function main() {
   fs.writeFileSync('cypress-results-' + shard + '.json', JSON.stringify(report, null, 2) + '\n')
   console.log('BROWSER_SHARD_RESULT ' + JSON.stringify(report))
   if (results.status === 'failed' || (results.totalTests ?? 0) < 1 ||
-      results.totalFailed > 0 || missing.length || unexpected.length ||
+      results.totalFailed > 0 || (results.totalPending ?? 0) > 0 ||
+      (results.totalSkipped ?? 0) > 0 || missing.length || unexpected.length ||
       actual.length !== assigned.length || executed.size !== assigned.length) {
     throw new Error('Browser tests failed or executed specification coverage is incomplete')
   }

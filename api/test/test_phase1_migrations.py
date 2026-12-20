@@ -1,128 +1,135 @@
-"""Exercise actual Phase 1 SQL and idempotence on PostgreSQL."""
+"""Transactional 2.0 upgrade and repeat-execution tests on PostgreSQL."""
 from pathlib import Path
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from db.models.api import ApiModel
 from db.models.api_sw_requirement import ApiSwRequirementModel
-from db.models.document import DocumentModel
 from db.models.db_base import Base
+from db.models.document import DocumentModel
 from db.models.sw_requirement import SwRequirementModel
 from db.models.traceability_root import TraceabilityRootModel
 from db.models.user import UserModel
 
 
-def test_phase1_sql_migrates_legacy_mappings_without_reassigning_existing_roots(
-    client_db, user_authentication, tmp_path
+@pytest.mark.parametrize("existing_custom_root,missing_source", [(False, False), (True, False), (False, True)])
+def test_consolidated_upgrade_backfills_preserves_history_and_is_idempotent(
+    client_db, tmp_path, existing_custom_root, missing_source
 ):
-    user = client_db.session.query(UserModel).filter_by(
-        id=user_authentication.json["id"]
-    ).one()
-    source = tmp_path / "railway-legacy.txt"
+    schema = "upgrade_" + uuid4().hex
+    source = tmp_path / "railway-source.txt"
     source.write_text("Emergency braking supervision.")
-    component = ApiModel("railway-migration", "railway", "1.0", str(source),
-                         "test", "", "", 0, 0, "", user)
-    document = DocumentModel("Explicit railway root", "Existing custom root", "file", "",
-                             str(source), "", 0, 1, user)
-    requirement = SwRequirementModel("Braking requirement", "Apply emergency braking.", user)
-    client_db.session.add_all([component, document, requirement])
-    client_db.session.flush()
-    explicit_root = TraceabilityRootModel(
-        api_id=component.id, work_item_type="document", work_item_id=document.id,
-        work_item_version=None, order_index=0,
-    )
-    client_db.session.add(explicit_root)
-    client_db.session.flush()
-    legacy_mapping = ApiSwRequirementModel(
-        component, requirement, "Emergency braking supervision.", 0, 100, user,
-    )
-    explicit_mapping = ApiSwRequirementModel(
-        component, requirement, "Emergency braking supervision.", 0, 100, user,
-        root_id=explicit_root.id,
-    )
-    client_db.session.add_all([legacy_mapping, explicit_mapping])
-    client_db.session.commit()
-    component_id, explicit_id = component.id, explicit_root.id
-    legacy_id, mapping_id = legacy_mapping.id, explicit_mapping.id
-    # Release ORM read locks before a separate connection takes DDL locks.
-    client_db.session.rollback()
-    migration_dir = Path(__file__).resolve().parents[2] / "db" / "models" / "migration"
-    for _ in range(2):
-        # The scripts contain their own transaction boundary; execute them as
-        # production psql would, through an independent connection.
-        connection = client_db.engine.raw_connection()
-        try:
-            with connection.cursor() as cursor:
-                cursor.execute((migration_dir / "postgres_traceability_roots.sql").read_text())
-                cursor.execute((migration_dir / "postgres_safety_assertions.sql").read_text())
-            connection.commit()
-        finally:
-            connection.close()
-
-    client_db.session.expire_all()
-    roots = client_db.session.query(TraceabilityRootModel).filter_by(api_id=component_id).all()
-    assert len(roots) == 2
-    migrated_root = next(root for root in roots if root.id != explicit_id)
-    assert client_db.session.get(ApiSwRequirementModel, legacy_id).root_id == migrated_root.id
-    assert client_db.session.get(ApiSwRequirementModel, mapping_id).root_id == explicit_id
-    history = client_db.session.execute(text(
-        "SELECT root_id FROM sw_requirement_mapping_api_history WHERE id = :id"
-    ), {"id": legacy_id}).scalars().all()
-    assert history == [migrated_root.id]
-    assert migrated_root.resolve_work_item(client_db.session)["url"] == str(source)
-    version_count = client_db.session.execute(text(
-        "SELECT COUNT(*) FROM documents_history WHERE id = :id"
-    ), {"id": migrated_root.work_item_id}).scalar_one()
-    assert version_count == 1
-
-
-def test_phase1_sql_creates_new_tables_and_columns_on_a_legacy_schema(client_db):
-    migration_dir = Path(__file__).resolve().parents[2] / "db" / "models" / "migration"
-    schema = "phase1_migration_" + uuid4().hex
+    migration = Path(__file__).resolve().parents[2] / "db/models/migration/postgres_2_0_0.sql"
     with client_db.engine.connect() as connection:
         try:
             connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
             connection.exec_driver_sql(f'SET search_path TO "{schema}"')
             Base.metadata.create_all(connection)
-            for table in (
-                "sw_requirement_mapping_api", "test_specification_mapping_api",
-                "test_case_mapping_api", "justification_mapping_api", "document_mapping_api",
-            ):
-                connection.exec_driver_sql(f'ALTER TABLE "{table}" DROP COLUMN root_id')
-                connection.exec_driver_sql(f'ALTER TABLE "{table}_history" DROP COLUMN root_id')
-            for table in (
-                "traceability_snippets_history", "traceability_snippets", "traceability_roots",
-                "safety_assertion_work_item", "safety_assertions_history", "safety_assertions",
-            ):
-                connection.exec_driver_sql(f'DROP TABLE "{table}"')
+            session = Session(bind=connection, expire_on_commit=False)
+            user = UserModel("upgrade", "upgrade@example.test", "test_password", "USER")
+            session.add(user)
+            session.flush()
+            component = ApiModel("Braking", "railway", "1", "test", "", "", 0, 0, "", user)
+            requirement = SwRequirementModel("Brake safely", "Stop within movement authority.", user)
+            session.add_all([component, requirement])
+            session.flush()
+            legacy = ApiSwRequirementModel(component, requirement, "Emergency braking supervision.", 0, 100, user)
+            session.add(legacy)
+            explicit_id = None
+            if existing_custom_root:
+                document = DocumentModel("Custom root", "Preserve this root.", "file", "", str(source), "", 0, 1, user)
+                session.add(document)
+                session.flush()
+                root = TraceabilityRootModel(api_id=component.id, work_item_type="document",
+                                             work_item_id=document.id, work_item_version=1, order_index=0)
+                session.add(root)
+                session.flush()
+                explicit_id = root.id
+                explicit = ApiSwRequirementModel(component, requirement, "Emergency braking supervision.",
+                                                 0, 100, user, root_id=root.id)
+                session.add(explicit)
+            session.flush()
+            component_id, legacy_id = component.id, legacy.id
+            explicit_mapping_id = explicit.id if existing_custom_root else None
+            session.commit()
             connection.commit()
-            for filename in ("postgres_traceability_roots.sql", "postgres_safety_assertions.sql"):
+            session.close()
+
+            # Reconstruct the pre-root schema, while optionally retaining an
+            # additive custom-root installation. All DDL is isolated in this schema.
+            for table in ("sw_requirement", "test_specification", "test_case", "justification", "document"):
+                for suffix in ("", "_history"):
+                    connection.exec_driver_sql(
+                        f'ALTER TABLE "{table}_mapping_root{suffix}" RENAME TO "{table}_mapping_api{suffix}"'
+                    )
+            for table, column in connection.execute(text(
+                "SELECT table_name, column_name FROM information_schema.columns "
+                "WHERE table_schema = :schema AND column_name LIKE '%mapping_root_id'"
+            ), {"schema": schema}).all():
+                legacy_column = column.replace("_mapping_root_id", "_mapping_api_id")
+                connection.exec_driver_sql(
+                    f'ALTER TABLE "{table}" RENAME COLUMN "{column}" TO "{legacy_column}"'
+                )
+            for table in ("apis", "apis_history"):
+                connection.exec_driver_sql(
+                    f'ALTER TABLE "{table}" ADD COLUMN raw_specification_url TEXT NOT NULL DEFAULT \'\'')
+                connection.execute(text(f'UPDATE "{table}" SET raw_specification_url = :url'), {
+                                   "url": "" if missing_source else str(source)})
+            if not existing_custom_root:
+                for table in ("sw_requirement", "test_specification", "test_case", "justification", "document"):
+                    for suffix in ("", "_history"):
+                        connection.exec_driver_sql(f'ALTER TABLE "{table}_mapping_api{suffix}" DROP COLUMN root_id')
+                for table in ("traceability_snippets_history", "traceability_snippets", "traceability_roots",
+                              "safety_assertion_work_item", "safety_assertions_history", "safety_assertions"):
+                    connection.exec_driver_sql(f'DROP TABLE "{table}"')
+            connection.commit()
+
+            if missing_source:
+                with pytest.raises(Exception, match="have no traceability root"):
+                    with connection.connection.cursor() as cursor:
+                        cursor.execute(migration.read_text())
+                connection.connection.rollback()
+                connection.rollback()
+                assert connection.execute(text(
+                    "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = :schema "
+                    "AND table_name IN ('apis', 'apis_history') AND column_name = 'raw_specification_url'"
+                ), {"schema": schema}).scalar_one() == 2
+                return
+
+            for _ in range(2):
                 with connection.connection.cursor() as cursor:
-                    cursor.execute((migration_dir / filename).read_text())
-            connection.commit()
-            tables = set(connection.execute(text(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = :schema"
-            ), {"schema": schema}).scalars())
-            assert {
-                "traceability_roots", "traceability_snippets", "traceability_snippets_history",
-                "safety_assertions", "safety_assertions_history", "safety_assertion_work_item",
-            }.issubset(tables)
-            constraints = connection.execute(text(
-                "SELECT COUNT(*) FROM pg_constraint WHERE conrelid = to_regclass(:mapping) "
-                "AND confrelid = to_regclass(:root) AND contype = 'f'"
-            ), {
-                "mapping": schema + ".sw_requirement_mapping_api",
-                "root": schema + ".traceability_roots",
-            }).scalar_one()
-            assert constraints == 1
-            root_column = connection.execute(text(
-                "SELECT column_name FROM information_schema.columns WHERE table_schema = :schema "
-                "AND table_name = 'sw_requirement_mapping_api' AND column_name = 'root_id'"
-            ), {"schema": schema}).scalar_one()
-            assert root_column == "root_id"
+                    cursor.execute(migration.read_text())
+                connection.commit()
+            roots = connection.execute(text(
+                "SELECT id FROM traceability_roots WHERE api_id = :id ORDER BY id"
+            ), {"id": component_id}).scalars().all()
+            assert len(roots) == (2 if existing_custom_root else 1)
+            migrated = next(root for root in roots if root != explicit_id)
+            assert connection.execute(text(
+                "SELECT root_id FROM sw_requirement_mapping_root WHERE id = :id"
+            ), {"id": legacy_id}).scalar_one() == migrated
+            assert connection.execute(text(
+                "SELECT root_id FROM sw_requirement_mapping_root_history WHERE id = :id"
+            ), {"id": legacy_id}).scalars().all() == [migrated]
+            if existing_custom_root:
+                assert connection.execute(text(
+                    "SELECT root_id FROM sw_requirement_mapping_root WHERE id = :id"
+                ), {"id": explicit_mapping_id}).scalar_one() == explicit_id
+            assert connection.execute(text(
+                "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = :schema "
+                "AND table_name IN ('apis', 'apis_history') AND column_name = 'raw_specification_url'"
+            ), {"schema": schema}).scalar_one() == 0
+            assert connection.execute(text(
+                "SELECT document_url FROM traceability_migration_source_history WHERE api_id = :id"
+            ), {"id": component_id}).scalars().all() == [str(source)]
+            assert connection.execute(text(
+                "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = :schema "
+                "AND column_name LIKE '%mapping_api_id'"
+            ), {"schema": schema}).scalar_one() == 0
         finally:
-            connection.connection.rollback()
             connection.rollback()
             connection.exec_driver_sql("SET search_path TO public")
             connection.exec_driver_sql(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')

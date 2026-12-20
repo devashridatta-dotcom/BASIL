@@ -25,8 +25,7 @@ def _api_and_document(client_db, user_authentication, tmp_path):
         id=user_authentication.json["id"]).one()
     source = tmp_path / "railway_spec.txt"
     source.write_text("Railway safety requirement section.\nSecond section.\n")
-    api = ApiModel("traceability-root-test", "test-library", "1.0", str(source),
-                   "test-category", "", "", 0, 0, "", user)
+    api = ApiModel("traceability-root-test", "test-library", "1.0", "test-category", "", "", 0, 0, "", user)
     document = DocumentModel("Railway specification", "test source", "file", "",
                              str(source), "", 0, 1, user)
     client_db.session.add_all([api, document])
@@ -358,7 +357,7 @@ def test_new_component_version_copies_roots_snippets_and_mapping_root_ids(
         response = client.post("/apis", json={
             **auth, "api-id": api.id, "action": "fork", "api": api.api,
             "library": api.library, "library-version": "fork-" + str(api.id),
-            "category": api.category, "raw-specification-url": document.url,
+            "category": api.category,
             "implementation-file": "", "implementation-file-from-row": 0,
             "implementation-file-to-row": 0, "tags": "",
         })

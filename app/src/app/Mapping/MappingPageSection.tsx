@@ -276,6 +276,13 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
   }
 
   const setSrModalInfo = (show, indirect, action, api, section, offset, parent_type, parent_list, parent_index, parent_related_to_type) => {
+    const mappingRoot = parent_list?.[parent_index]?.root_id
+    if (show && !indirect && !mappingRoot && action === 'add' && !selectedRootId && traceabilityRoots.length > 1) {
+      setModalNotificationInfo('Select a traceability root', 'Choose an active root before adding a mapping.', true)
+      return
+    }
+    if (show && mappingRoot) setSelectedRootId(String(mappingRoot))
+
     setModalTitle(getWorkItemDescription(Constants._SR))
     setModalDescription('Work item data and mapping information (section, offset, coverage).')
     setSrModalShowState(show)
@@ -296,6 +303,13 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
   }
 
   const setTsModalInfo = (show, indirect, action, api, section, offset, parent_type, parent_list, parent_index, parent_related_to_type) => {
+    const mappingRoot = parent_list?.[parent_index]?.root_id
+    if (show && !indirect && !mappingRoot && action === 'add' && !selectedRootId && traceabilityRoots.length > 1) {
+      setModalNotificationInfo('Select a traceability root', 'Choose an active root before adding a mapping.', true)
+      return
+    }
+    if (show && mappingRoot) setSelectedRootId(String(mappingRoot))
+
     setModalTitle(getWorkItemDescription(Constants._TS))
     setModalDescription('Work item data and mapping information (section, offset, coverage).')
     setModalAction(action)
@@ -316,6 +330,13 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
   }
 
   const setTcModalInfo = (show, indirect, action, api, section, offset, parent_type, parent_list, parent_index, parent_related_to_type) => {
+    const mappingRoot = parent_list?.[parent_index]?.root_id
+    if (show && !indirect && !mappingRoot && action === 'add' && !selectedRootId && traceabilityRoots.length > 1) {
+      setModalNotificationInfo('Select a traceability root', 'Choose an active root before adding a mapping.', true)
+      return
+    }
+    if (show && mappingRoot) setSelectedRootId(String(mappingRoot))
+
     setModalTitle(getWorkItemDescription(Constants._TC))
     setModalDescription('Work item data and mapping information (section, offset, coverage).')
     setTcModalShowState(show)
@@ -336,6 +357,13 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
   }
 
   const setJModalInfo = (show, action, api, section, offset, parent_list, parent_index) => {
+    const mappingRoot = parent_list?.[parent_index]?.root_id
+    if (show && !mappingRoot && action === 'add' && !selectedRootId && traceabilityRoots.length > 1) {
+      setModalNotificationInfo('Select a traceability root', 'Choose an active root before adding a mapping.', true)
+      return
+    }
+    if (show && mappingRoot) setSelectedRootId(String(mappingRoot))
+
     setJModalShowState(show)
     setModalAction(action)
 
@@ -381,6 +409,13 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
     parent_index,
     parent_related_to_type
   ) => {
+    const mappingRoot = parent_list?.[parent_index]?.root_id
+    if (show && !indirect && !mappingRoot && action === 'add' && !selectedRootId && traceabilityRoots.length > 1) {
+      setModalNotificationInfo('Select a traceability root', 'Choose an active root before adding a mapping.', true)
+      return
+    }
+    if (show && mappingRoot) setSelectedRootId(String(mappingRoot))
+
     setDocModalShowState(show)
     setModalAction(action)
 
@@ -591,7 +626,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
                         <Button
                           variant='secondary'
                           id='btn-mapping-new-sw-requirement'
-                          isDisabled={api?.raw_specification == null}
+                          isDisabled={traceabilityRoots.length === 0 || (!selectedRootId && traceabilityRoots.length > 1)}
                           onClick={() => setSrModalInfo(true, false, 'add', api, '', 0, Constants._A, [], -1, '')}
                         >
                           Map Software Req.
@@ -601,7 +636,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
                         <Button
                           variant='secondary'
                           id='btn-mapping-new-test-specification'
-                          isDisabled={api?.raw_specification == null}
+                          isDisabled={traceabilityRoots.length === 0 || (!selectedRootId && traceabilityRoots.length > 1)}
                           onClick={() => setTsModalInfo(true, false, 'add', api, '', 0, Constants._A, [], -1, '')}
                         >
                           Map Test Specification
@@ -611,7 +646,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
                         <Button
                           variant='secondary'
                           id='btn-mapping-new-test-case'
-                          isDisabled={api?.raw_specification == null}
+                          isDisabled={traceabilityRoots.length === 0 || (!selectedRootId && traceabilityRoots.length > 1)}
                           onClick={() => setTcModalInfo(true, false, 'add', api, '', 0, Constants._A, [], -1, '')}
                         >
                           Map Test Case
@@ -621,7 +656,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
                         <Button
                           variant='secondary'
                           id='btn-mapping-new-justification'
-                          isDisabled={api?.raw_specification == null}
+                          isDisabled={traceabilityRoots.length === 0 || (!selectedRootId && traceabilityRoots.length > 1)}
                           onClick={() => setJModalInfo(true, 'add', api, '', 0, [], -1)}
                         >
                           Map Justification
@@ -631,7 +666,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
                         <Button
                           variant='secondary'
                           id='btn-mapping-new-document'
-                          isDisabled={api?.raw_specification == null}
+                          isDisabled={traceabilityRoots.length === 0 || (!selectedRootId && traceabilityRoots.length > 1)}
                           onClick={() => setDocModalInfo(true, false, 'add', api, '', 0, Constants._A, [], -1, '')}
                         >
                           Map Document
@@ -659,11 +694,12 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
                       onChange={(_event, value) => setSelectedRootId(value)}
                       aria-label='Active traceability root'
                     >
+                      <FormSelectOption value='' label='All roots' />
                       {traceabilityRoots.map((root) => (
                         <FormSelectOption
                           key={root.id}
                           value={String(root.id)}
-                          label={`${root.work_item_type} #${root.work_item_id} · ${root.version_mode}`}
+                          label={`${root.work_item_type} #${root.work_item_id} · ${root.work_item?.title || root.work_item?.description || root.version_mode}`}
                         />
                       ))}
                     </FormSelect>
@@ -691,6 +727,20 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
           onClose={() => setManageRootsOpen(false)}
           loadMappingData={loadMappingData}
           onRootsChanged={refreshRoots}
+          onAssignSnippet={(root, snippet, type) => {
+            setSelectedRootId(String(root.id))
+            setManageRootsOpen(false)
+            if (type === 'justification') setJModalInfo(true, 'add', api, snippet.section, snippet.offset, [{ root_id: root.id }], 0)
+            else {
+              const open = {
+                'sw-requirement': setSrModalInfo,
+                'test-specification': setTsModalInfo,
+                'test-case': setTcModalInfo,
+                document: setDocModalInfo
+              }[type]
+              open?.(true, false, 'add', api, snippet.section, snippet.offset, Constants._A, [{ root_id: root.id }], 0, '')
+            }
+          }}
         />
         <Card>
           <CardBody>
@@ -731,6 +781,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
         <MappingDynamicViewTable
           api={api}
           dynamicViewData={dynamicViewData}
+          onSelectRoot={setSelectedRootId}
           setDocModalInfo={setDocModalInfo}
           setTsModalInfo={setTsModalInfo}
           setTcModalInfo={setTcModalInfo}

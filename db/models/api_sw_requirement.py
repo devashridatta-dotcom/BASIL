@@ -13,7 +13,7 @@ from sqlalchemy.orm import mapped_column
 
 
 class ApiSwRequirementModel(Base):
-    __tablename__ = "sw_requirement_mapping_api"
+    __tablename__ = "sw_requirement_mapping_root"
     extend_existing = True
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
@@ -65,7 +65,7 @@ class ApiSwRequirementModel(Base):
         from db.models.sw_requirement_test_case import SwRequirementTestCaseModel
         sr_tc_mapping = []
         sr_tcs = db_session.query(SwRequirementTestCaseModel).filter(
-                SwRequirementTestCaseModel.sw_requirement_mapping_api_id == self.id).all()
+                SwRequirementTestCaseModel.sw_requirement_mapping_root_id == self.id).all()
 
         for i in range(len(sr_tcs)):
             tmp = sr_tcs[i].as_dict(db_session=db_session)
@@ -85,7 +85,7 @@ class ApiSwRequirementModel(Base):
         from db.models.sw_requirement_test_specification import SwRequirementTestSpecificationModel
         sr_ts_mapping = []
         sr_tss = db_session.query(SwRequirementTestSpecificationModel).filter(
-                SwRequirementTestSpecificationModel.sw_requirement_mapping_api_id == self.id).all()
+                SwRequirementTestSpecificationModel.sw_requirement_mapping_root_id == self.id).all()
 
         for i in range(len(sr_tss)):
             tmp = sr_tss[i].as_dict(db_session=db_session)
@@ -150,7 +150,7 @@ class ApiSwRequirementModel(Base):
 
         # Sw Requirements
         sr_query = db_session.query(SwRequirementSwRequirementModel).filter(
-            SwRequirementSwRequirementModel.sw_requirement_mapping_api_id == self.id
+            SwRequirementSwRequirementModel.sw_requirement_mapping_root_id == self.id
         )
         srs = sr_query.all()
         if len(srs) > 0:
@@ -158,7 +158,7 @@ class ApiSwRequirementModel(Base):
 
         # Test Specifications
         ts_query = db_session.query(SwRequirementTestSpecificationModel).filter(
-            SwRequirementTestSpecificationModel.sw_requirement_mapping_api_id == self.id
+            SwRequirementTestSpecificationModel.sw_requirement_mapping_root_id == self.id
         )
         tss = ts_query.all()
         if len(tss) > 0:
@@ -166,7 +166,7 @@ class ApiSwRequirementModel(Base):
 
         # Test Cases
         tc_query = db_session.query(SwRequirementTestCaseModel).filter(
-            SwRequirementTestCaseModel.sw_requirement_mapping_api_id == self.id
+            SwRequirementTestCaseModel.sw_requirement_mapping_root_id == self.id
         )
         tcs = tc_query.all()
         if len(tcs) > 0:
@@ -200,31 +200,31 @@ class ApiSwRequirementModel(Base):
         db_session.flush()
 
         srsrs = db_session.query(SwRequirementSwRequirementModel).filter(
-            SwRequirementSwRequirementModel.sw_requirement_mapping_api_id == self.id
+            SwRequirementSwRequirementModel.sw_requirement_mapping_root_id == self.id
         ).all()
         for srsr in srsrs:
             srsr.fork(
-                new_sw_requirement_mapping_api=new_api_sw_requirement,
+                new_sw_requirement_mapping_root=new_api_sw_requirement,
                 new_sw_requirement_mapping_sw_requirement=None,
                 db_session=db_session
             )
 
         srtss = db_session.query(SwRequirementTestSpecificationModel).filter(
-            SwRequirementTestSpecificationModel.sw_requirement_mapping_api_id == self.id
+            SwRequirementTestSpecificationModel.sw_requirement_mapping_root_id == self.id
         ).all()
         for srtss in srtss:
             srtss.fork(
-                new_sw_requirement_mapping_api=new_api_sw_requirement,
+                new_sw_requirement_mapping_root=new_api_sw_requirement,
                 new_sw_requirement_mapping_sw_requirement=None,
                 db_session=db_session
             )
 
         srtcs = db_session.query(SwRequirementTestCaseModel).filter(
-            SwRequirementTestCaseModel.sw_requirement_mapping_api_id == self.id
+            SwRequirementTestCaseModel.sw_requirement_mapping_root_id == self.id
         ).all()
         for srtc in srtcs:
             srtc.fork(
-                new_sw_requirement_mapping_api=new_api_sw_requirement,
+                new_sw_requirement_mapping_root=new_api_sw_requirement,
                 new_sw_requirement_mapping_sw_requirement=None,
                 db_session=db_session
             )
@@ -283,7 +283,7 @@ def receive_before_delete(mapper, connection, target):
 
 
 class ApiSwRequirementHistoryModel(Base):
-    __tablename__ = 'sw_requirement_mapping_api_history'
+    __tablename__ = 'sw_requirement_mapping_root_history'
     extend_existing = True
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     id: Mapped[int] = mapped_column(Integer())

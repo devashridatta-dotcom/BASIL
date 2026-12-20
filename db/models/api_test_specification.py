@@ -15,7 +15,7 @@ ats_fkey = "ApiTestSpecificationModel.test_specification_id"
 
 
 class ApiTestSpecificationModel(Base):
-    __tablename__ = "test_specification_mapping_api"
+    __tablename__ = "test_specification_mapping_root"
     extend_existing = True
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
@@ -68,7 +68,7 @@ class ApiTestSpecificationModel(Base):
         from test_specification_test_case import TestSpecificationTestCaseModel
         ts_tc_mapping = []
         ts_tcs = db_session.query(TestSpecificationTestCaseModel).filter(
-            TestSpecificationTestCaseModel.test_specification_mapping_api_id == self.id).all()
+            TestSpecificationTestCaseModel.test_specification_mapping_root_id == self.id).all()
 
         for i in range(len(ts_tcs)):
             tmp = ts_tcs[i].as_dict(db_session=db_session)
@@ -127,7 +127,7 @@ class ApiTestSpecificationModel(Base):
 
         # Test Cases
         tc_query = db_session.query(TestSpecificationTestCaseModel).filter(
-            TestSpecificationTestCaseModel.test_specification_mapping_api_id == self.id
+            TestSpecificationTestCaseModel.test_specification_mapping_root_id == self.id
         )
         tcs = tc_query.all()
         if len(tcs) > 0:
@@ -153,7 +153,7 @@ class ApiTestSpecificationModel(Base):
         )
 
         tstcs = db_session.query(TestSpecificationTestCaseModel).filter(
-            TestSpecificationTestCaseModel.test_specification_mapping_api_id == self.id
+            TestSpecificationTestCaseModel.test_specification_mapping_root_id == self.id
         ).all()
         for tstc in tstcs:
             tstc.fork(
@@ -217,7 +217,7 @@ def receive_before_delete(mapper, connection, target):
 
 
 class ApiTestSpecificationHistoryModel(Base):
-    __tablename__ = 'test_specification_mapping_api_history'
+    __tablename__ = 'test_specification_mapping_root_history'
     extend_existing = True
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     id: Mapped[int] = mapped_column(Integer())

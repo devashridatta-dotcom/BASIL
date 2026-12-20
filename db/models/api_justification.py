@@ -13,7 +13,7 @@ from sqlalchemy.orm import mapped_column
 
 
 class ApiJustificationModel(Base):
-    __tablename__ = "justification_mapping_api"
+    __tablename__ = "justification_mapping_root"
     extend_existing = True
     id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)
     api_id: Mapped[int] = mapped_column(ForeignKey("apis.id", ondelete="CASCADE"))
@@ -172,7 +172,7 @@ def receive_before_delete(mapper, connection, target):
 
 
 class ApiJustificationHistoryModel(Base):
-    __tablename__ = "justification_mapping_api_history"
+    __tablename__ = "justification_mapping_root_history"
     __table_args__ = {"sqlite_autoincrement": True}
     extend_existing = True
     row_id: Mapped[int] = mapped_column(Integer(), primary_key=True, autoincrement=True)

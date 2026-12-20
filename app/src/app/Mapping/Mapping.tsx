@@ -42,11 +42,12 @@ const Mapping: React.FunctionComponent = () => {
         return
       }
     }
-    let url
-    url = Constants.API_BASE_URL + Constants.buildMappingApiResourcePath(mappingViewSelectValue)
+    let url = Constants.API_BASE_URL + '/mapping/root/dynamic-view'
     url += '?api-id=' + api_id
+    if (selectedRootId) url += '&root-id=' + selectedRootId
 
     let rootUrl = Constants.API_BASE_URL + '/mapping/root/specifications?api-id=' + api_id
+    rootUrl += '&mapping-view=' + encodeURIComponent(mappingViewSelectValue)
     if (auth.isLogged()) {
       url += '&user-id=' + auth.userId + '&token=' + auth.token
       rootUrl += '&user-id=' + auth.userId + '&token=' + auth.token
@@ -63,36 +64,23 @@ const Mapping: React.FunctionComponent = () => {
       .then((data) => setSafetyAssertionWorkItems(Array.isArray(data) ? data : []))
       .catch((err) => console.log(err.message))
 
-    const loadLegacyMapping = () => {
+    if (mappingViewSelectValue === Constants._DV) {
       fetch(url)
         .then((res) => res.json())
         .then((data) => {
-          if (mappingViewSelectValue === Constants._DV) {
-            setDynamicViewData(data)
-            setMappingData([])
-            setUnmappingData([])
-          } else {
-            setDynamicViewData(null)
-            setMappingData(data['mapped'])
-            setUnmappingData(data['unmapped'])
-          }
+          setDynamicViewData(data)
+          setMappingData([])
+          setUnmappingData([])
+          setTotalCoverage(data.total_coverage ?? 0)
+          updateLastCoverage(data.total_coverage ?? 0)
         })
         .catch((err) => console.log(err.message))
-    }
-
-    if (mappingViewSelectValue === Constants._DV) {
-      loadLegacyMapping()
       return
     }
 
     fetch(rootUrl)
       .then((res) => res.json())
       .then((data) => {
-        const hasConfiguredRoots = Array.isArray(data.roots) && data.roots.some((root) => root.id !== 0)
-        if (!hasConfiguredRoots) {
-          loadLegacyMapping()
-          return
-        }
         const sections = selectedRootId ? data.sections?.[selectedRootId] || [] : Object.values(data.sections || {}).flat()
         const unmapped = selectedRootId ? data.unmapped?.[selectedRootId] || [] : Object.values(data.unmapped || {}).flat()
         setDynamicViewData(null)
@@ -103,7 +91,6 @@ const Mapping: React.FunctionComponent = () => {
       })
       .catch((err) => {
         console.log(err.message)
-        loadLegacyMapping()
       })
   }
 
@@ -166,7 +153,7 @@ const Mapping: React.FunctionComponent = () => {
   }, [mappingViewSelectValue])
 
   React.useEffect(() => {
-    if (selectedRootId && mappingViewSelectValue) {
+    if (mappingViewSelectValue) {
       loadMappingData(Constants.force_reload)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

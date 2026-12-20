@@ -12,8 +12,8 @@ const SUB_FOLDER = 'kernel_folder_' + UNIQUE
 // The searchable user file picker, as used for the specification file of a
 // software component. The same component serves every form that picks a user
 // file.
-const PICKER = '[id^="select-api-add-raw-specification-path-"][data-value]'
-const LISTBOX = '[id^="select-api-add-raw-specification-path-"][id$="-listbox"]'
+const PICKER = '#traceability-document-file[data-value]'
+const LISTBOX = '#traceability-document-file-listbox'
 
 describe('User file picker', { testIsolation: false }, () => {
   before(() => {
@@ -56,7 +56,18 @@ describe('User file picker', { testIsolation: false }, () => {
     cy.wait(const_data.long_wait)
     cy.get('#btn-add-sw-component').click()
     cy.wait(const_data.mid_wait)
-    cy.get('#btn-api-add-spec-from-user-files').should('be.visible').click()
+    cy.fill_form_api('0', 'add', {
+      api: 'File picker ' + UNIQUE, library: 'root-picker', library_version: '1',
+      category: 'test', tags: 'picker'
+    }, true, false)
+    cy.intercept('POST', '**/apis').as('createPickerComponent')
+    cy.get('#btn-modal-api-confirm').click()
+    cy.wait('@createPickerComponent').then(({ response }) => {
+      expect(response.statusCode).to.eq(201)
+      cy.visit(const_data.app_base_url + '/mapping/' + response.body.id)
+    })
+    cy.get('#btn-manage-traceability-roots', { timeout: 20000 }).click()
+    cy.get('select[aria-label="Document source"]').select('file')
     cy.get(PICKER + ' input').should('be.visible').and('have.attr', 'placeholder', 'Select a file from the list')
     cy.get(PICKER).should('have.attr', 'data-value', '')
   })
@@ -177,7 +188,7 @@ describe('User file picker', { testIsolation: false }, () => {
   })
 
   it('Delete the test folder', () => {
-    cy.get('#btn-modal-api-reset').click()
+    cy.contains('button', 'Close').last().click()
     cy.wait(const_data.fast_wait)
     cy.get('#nav-item-user-files').click()
     cy.wait(const_data.long_wait)

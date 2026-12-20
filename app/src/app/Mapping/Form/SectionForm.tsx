@@ -43,20 +43,25 @@ export const SectionForm: React.FunctionComponent<SectionFormProps> = ({
     if (auth.isLogged()) {
       url += '&user-id=' + auth.userId + '&token=' + auth.token
     }
-    fetch(url)
+    const controller = new AbortController()
+    fetch(url, { signal: controller.signal })
       .then((response) => response.json())
       .then((data) => {
         setRawSpecification(data.raw_specification || '\u200b')
-        setSectionValue('')
-        setOffsetValue(0)
-        setModalSection('')
-        setModalOffset(0)
       })
-      .catch(() => setRawSpecification('\u200b'))
+      .catch((error) => {
+        if (error.name !== 'AbortError') setRawSpecification('')
+      })
+    return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rootId, api?.id, auth.userId, auth.token])
 
   const [offsetValue, setOffsetValue] = React.useState(modalOffset == undefined ? 0 : modalOffset)
+  React.useEffect(() => {
+    setSectionValue(modalSection || '')
+    setOffsetValue(modalOffset ?? 0)
+  }, [modalSection, modalOffset])
+
   const [validatedOffsetValue, setValidatedOffsetValue] = React.useState<Constants.validate>('error')
 
   React.useEffect(() => {
