@@ -3893,6 +3893,42 @@ class ApiSpecification(Resource):
         return api_response.return_ok()
 
 
+def resolve_traceability_root_for_mapping(dbi, api, request_data, section, offset):
+    """Resolve the root for a direct mapping, preserving legacy no-root behavior."""
+    requested_root_id = request_data.get("root-id")
+    if requested_root_id not in (None, ""):
+        root_id = parse_int(requested_root_id)
+        if root_id is None:
+            return None, "root-id must be a positive integer"
+        root = dbi.session.query(TraceabilityRootModel).filter(
+            TraceabilityRootModel.id == root_id,
+            TraceabilityRootModel.api_id == api.id,
+        ).first()
+        return (root, None) if root is not None else (None, "Traceability root not found")
+
+    roots = dbi.session.query(TraceabilityRootModel).filter(
+        TraceabilityRootModel.api_id == api.id
+    ).all()
+    if not roots:
+        return None, None
+    if len(roots) == 1:
+        return roots[0], None
+
+    candidates = []
+    for root in roots:
+        if root.work_item_type != "document":
+            continue
+        item = root.resolve_work_item(dbi.session)
+        if item is None:
+            continue
+        specification = get_api_specification(item.get("url", ""))
+        if specification is not None and offset >= 0 and specification[offset:offset + len(section)] == section:
+            candidates.append(root)
+    if len(candidates) == 1:
+        return candidates[0], None
+    return None, "root-id is required when a mapping could belong to multiple traceability roots"
+
+
 class ApiTestSpecificationsMapping(Resource):
     route = "/mapping/api/test-specifications"
     fields = ["api-id", "test-specification", "section", "coverage"]
@@ -4001,15 +4037,13 @@ class ApiTestSpecificationsMapping(Resource):
             )
             dbi.session.add(new_test_specification_mapping_api)
 
-        root_id = request_data.get("root-id")
-        if root_id not in (None, ""):
-            root = dbi.session.query(TraceabilityRootModel).filter(
-                TraceabilityRootModel.id == root_id,
-                TraceabilityRootModel.api_id == api.id,
-            ).first()
-            if root is None:
-                api_response.set_message("Traceability root not found for this software component")
-                return api_response.return_not_found()
+        root, root_error = resolve_traceability_root_for_mapping(
+            dbi, api, request_data, new_test_specification_mapping_api.section, new_test_specification_mapping_api.offset,
+        )
+        if root_error:
+            api_response.set_message(root_error)
+            return api_response.return_conflict()
+        if root is not None:
             new_test_specification_mapping_api.root_id = root.id
 
         dbi.session.commit()  # To have the id
@@ -4302,15 +4336,13 @@ class ApiTestCasesMapping(Resource):
 
             dbi.session.add(new_test_case_mapping_api)
 
-        root_id = request_data.get("root-id")
-        if root_id not in (None, ""):
-            root = dbi.session.query(TraceabilityRootModel).filter(
-                TraceabilityRootModel.id == root_id,
-                TraceabilityRootModel.api_id == api.id,
-            ).first()
-            if root is None:
-                api_response.set_message("Traceability root not found for this software component")
-                return api_response.return_not_found()
+        root, root_error = resolve_traceability_root_for_mapping(
+            dbi, api, request_data, new_test_case_mapping_api.section, new_test_case_mapping_api.offset,
+        )
+        if root_error:
+            api_response.set_message(root_error)
+            return api_response.return_conflict()
+        if root is not None:
             new_test_case_mapping_api.root_id = root.id
 
         dbi.session.commit()  # To have the id
@@ -5071,15 +5103,13 @@ class ApiJustificationsMapping(Resource):
 
             dbi.session.add(new_justification_mapping_api)
 
-        root_id = request_data.get("root-id")
-        if root_id not in (None, ""):
-            root = dbi.session.query(TraceabilityRootModel).filter(
-                TraceabilityRootModel.id == root_id,
-                TraceabilityRootModel.api_id == api.id,
-            ).first()
-            if root is None:
-                api_response.set_message("Traceability root not found for this software component")
-                return api_response.return_not_found()
+        root, root_error = resolve_traceability_root_for_mapping(
+            dbi, api, request_data, new_justification_mapping_api.section, new_justification_mapping_api.offset,
+        )
+        if root_error:
+            api_response.set_message(root_error)
+            return api_response.return_conflict()
+        if root is not None:
             new_justification_mapping_api.root_id = root.id
 
         dbi.session.commit()  # TO have the id of the new justification mapping
@@ -5396,15 +5426,13 @@ class ApiDocumentsMapping(Resource):
             )
 
             dbi.session.add(new_document_mapping_api)
-        root_id = request_data.get("root-id")
-        if root_id not in (None, ""):
-            root = dbi.session.query(TraceabilityRootModel).filter(
-                TraceabilityRootModel.id == root_id,
-                TraceabilityRootModel.api_id == api.id,
-            ).first()
-            if root is None:
-                api_response.set_message("Traceability root not found for this software component")
-                return api_response.return_not_found()
+        root, root_error = resolve_traceability_root_for_mapping(
+            dbi, api, request_data, new_document_mapping_api.section, new_document_mapping_api.offset,
+        )
+        if root_error:
+            api_response.set_message(root_error)
+            return api_response.return_conflict()
+        if root is not None:
             new_document_mapping_api.root_id = root.id
 
         dbi.session.commit()  # TO have the id of the new document mapping
@@ -5691,15 +5719,14 @@ class ApiSwRequirementsMapping(Resource):
             )
             dbi.session.add(new_sw_requirement_mapping_api)
 
-        root_id = request_data.get("root-id")
-        if root_id not in (None, ""):
-            root = dbi.session.query(TraceabilityRootModel).filter(
-                TraceabilityRootModel.id == root_id,
-                TraceabilityRootModel.api_id == api.id,
-            ).first()
-            if root is None:
-                api_response.set_message("Traceability root not found for this software component")
-                return api_response.return_not_found()
+        root, root_error = resolve_traceability_root_for_mapping(
+            dbi, api, request_data,
+            new_sw_requirement_mapping_api.section, new_sw_requirement_mapping_api.offset,
+        )
+        if root_error:
+            api_response.set_message(root_error)
+            return api_response.return_conflict()
+        if root is not None:
             new_sw_requirement_mapping_api.root_id = root.id
 
         dbi.session.commit()  # To have the id of the new added mapping
