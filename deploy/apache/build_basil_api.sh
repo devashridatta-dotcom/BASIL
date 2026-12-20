@@ -42,7 +42,7 @@ echo -------------------------------------------------------------------
 cd ~
 echo $(pwd)
 echo "---  Build Backend API: call clone_basil_repo_if_needed() -------------------"
-clone_basil_repo_if_needed "${BASIL_REPOSITORY}" "${BASIL_BUILD_DIR}" ${CLONEBASIL} ${BASIL_GITGOBACK} "${BASIL_COMMITBEFORE}"
+clone_basil_repo_if_needed "${BASIL_REPOSITORY}" "${BASIL_BUILD_DIR}" "${BASIL_GITCLONE:-1}" "${BASIL_GITGOBACK:-0}" "${BASIL_COMMITBEFORE}"
 
 
 ## --- COPY local replica of repository to $BASIL_API and change to that directory ------------

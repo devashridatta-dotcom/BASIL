@@ -124,7 +124,14 @@ jobs:
           sed -i 's/^BASIL_ADMIN_PASSWORD=.*/BASIL_ADMIN_PASSWORD=dummy_password/' deploy/apache/.env
           sed -i 's/^BASIL_DB_PASSWORD=.*/BASIL_DB_PASSWORD=dbSecret123/' deploy/apache/.env
           TEMPDIR=$(mktemp -d)
-          sed -i "s|^BASIL_DB_PASSWORD=.*|BASIL_DB_PASSWORD=${TEMPDIR}|" deploy/apache/.env
+          sed -i "s|^BASIL_TEST_RUNS_BASE_DIR=.*|BASIL_TEST_RUNS_BASE_DIR=${TEMPDIR}|" deploy/apache/.env
+          sed -i 's/^BASIL_GITCLONE=.*/BASIL_GITCLONE=0/' deploy/apache/.env
+
+      - name: Prepare the exact source revision for Apache
+        run: |
+          sudo git clone "https://github.com/${{ github.repository }}.git" /tmp/basil
+          sudo git -C /tmp/basil checkout "${{ github.sha }}"
+          test "$(sudo git -C /tmp/basil rev-parse HEAD)" = "${{ github.sha }}"
 
       - name: Make deploy/apache/run.sh executable
         run: chmod +x deploy/apache/run.sh
