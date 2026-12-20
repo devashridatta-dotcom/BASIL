@@ -39,6 +39,7 @@ export interface MappingPageSectionProps {
   totalCoverage
   api
   traceabilityRoots
+  safetyAssertionWorkItems
   selectedRootId
   setSelectedRootId
   refreshRoots
@@ -58,6 +59,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
   totalCoverage,
   api,
   traceabilityRoots = [],
+  safetyAssertionWorkItems = [],
   selectedRootId = '',
   setSelectedRootId,
   refreshRoots,
@@ -669,7 +671,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
           </CardBody>
         </Card>
         <SafetyAssertionManager isOpen={safetyAssertionManagerOpen}
-          onClose={() => setSafetyAssertionManagerOpen(false)} />
+          onClose={() => { setSafetyAssertionManagerOpen(false); loadMappingData(Constants.force_reload) }} />
         <ManageRootsModal api={api} isOpen={manageRootsOpen}
           onClose={() => setManageRootsOpen(false)} loadMappingData={loadMappingData}
           onRootsChanged={refreshRoots} />
@@ -736,6 +738,7 @@ const MappingPageSection: React.FunctionComponent<MappingPageSectionProps> = ({
           mappingData={mappingData}
           unmappingData={unmappingData}
           api={api}
+              safetyAssertionWorkItems={safetyAssertionWorkItems}
           srModalShowState={srModalShowState}
           setDocModalInfo={setDocModalInfo}
           setTsModalInfo={setTsModalInfo}
