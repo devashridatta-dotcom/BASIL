@@ -1,0 +1,114 @@
+from http import HTTPStatus
+
+from db.models.api import ApiModel
+from db.models.document import DocumentModel
+from db.models.safety_assertion import SafetyAssertionModel
+from db.models.traceability_root import TraceabilityRootModel
+from db.models.traceability_snippet import TraceabilitySnippetHistoryModel, TraceabilitySnippetModel
+from db.models.user import UserModel
+
+
+def _auth(user_authentication):
+    return {"user-id": user_authentication.json["id"],
+            "token": user_authentication.json["token"]}
+
+
+def _api_and_document(client_db, user_authentication, tmp_path):
+    user = client_db.session.query(UserModel).filter_by(
+        id=user_authentication.json["id"]).one()
+    source = tmp_path / "railway_spec.txt"
+    source.write_text("Railway safety requirement section.\nSecond section.\n")
+    api = ApiModel("traceability-root-test", "test-library", "1.0", str(source),
+                   "test-category", "", "", 0, 0, "", user)
+    document = DocumentModel("Railway specification", "test source", "file", "",
+                             str(source), "", 0, 1, user)
+    client_db.session.add_all([api, document])
+    client_db.session.commit()
+    return api, document
+
+
+def test_traceability_roots_crud_and_version_listing(
+    client, client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    auth = _auth(user_authentication)
+    response = client.post("/mapping/roots", json={
+        **auth, "api-id": api.id, "work-item-type": "document",
+        "work-item-id": document.id, "work-item-version": "1",
+    })
+    assert response.status_code == HTTPStatus.CREATED
+    root_id = response.json["id"]
+    assert response.json["version_mode"] == "pinned"
+    assert response.json["work_item"]["url"] == document.url
+
+    response = client.get("/mapping/roots", query_string={**auth, "api-id": api.id})
+    assert response.status_code == HTTPStatus.OK
+    assert len(response.json) == 1
+
+    response = client.get("/work-items/history", query_string={
+        **auth, "api-id": api.id, "work_item_type": "document", "id": document.id,
+    })
+    assert response.status_code == HTTPStatus.OK
+    assert [row["version"] for row in response.json] == [1]
+
+    response = client.put("/mapping/roots", json={
+        **auth, "api-id": api.id, "root-id": root_id, "work-item-version": "latest",
+        "order-index": 2,
+    })
+    assert response.status_code == HTTPStatus.OK
+    assert response.json["version_mode"] == "latest"
+    assert response.json["order_index"] == 2
+
+    response = client.delete("/mapping/roots", json={
+        **auth, "api-id": api.id, "root-id": root_id,
+    })
+    assert response.status_code == HTTPStatus.OK
+
+
+def test_document_root_specification_and_versioned_snippets(
+    client, client_db, user_authentication, tmp_path
+):
+    api, document = _api_and_document(client_db, user_authentication, tmp_path)
+    auth = _auth(user_authentication)
+    created = client.post("/mapping/roots", json={
+        **auth, "api-id": api.id, "work-item-type": "document",
+        "work-item-id": document.id,
+    })
+    assert created.status_code == HTTPStatus.CREATED
+    root_id = created.json["id"]
+
+    response = client.get("/mapping/roots/specification", query_string={
+        **auth, "api-id": api.id, "root-id": root_id,
+    })
+    assert response.status_code == HTTPStatus.OK
+    assert "Railway safety requirement section." in response.json["raw_specification"]
+
+    response = client.post("/mapping/roots/snippets", json={
+        **auth, "api-id": api.id, "root-id": root_id,
+        "section": "Railway safety requirement section.", "offset": 0,
+    })
+    assert response.status_code == HTTPStatus.CREATED
+    snippet_id = response.json["id"]
+    assert response.json["version"] == 1
+
+    response = client.put("/mapping/roots/snippets", json={
+        **auth, "api-id": api.id, "snippet-id": snippet_id,
+        "section": "Railway safety requirement section. (reviewed)", "offset": 0,
+    })
+    assert response.status_code == HTTPStatus.OK
+    assert response.json["version"] == 2
+
+    history = client_db.session.query(TraceabilitySnippetHistoryModel).filter_by(
+        id=snippet_id).order_by(TraceabilitySnippetHistoryModel.version).all()
+    assert [row.version for row in history] == [1, 2]
+
+    response = client.get("/mapping/roots/snippets", query_string={
+        **auth, "api-id": api.id, "root-id": root_id,
+    })
+    assert response.status_code == HTTPStatus.OK
+    assert len(response.json) == 1
+
+    response = client.delete("/mapping/roots/snippets", json={
+        **auth, "api-id": api.id, "snippet-id": snippet_id,
+    })
+    assert response.status_code == HTTPStatus.OK
