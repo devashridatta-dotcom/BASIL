@@ -12586,7 +12586,7 @@ def get_root_traceability_sections(dbi, api, selected_root_id=None):
             root_data = root.as_dict(dbi.session)
         else:
             # A non-document root is represented by one synthetic unit-length section.
-            specification = "\u200b"
+            specification = "\u200b" if root_item is not None else None
             root_data = root.as_dict(dbi.session)
 
         result_roots.append(root_data)
