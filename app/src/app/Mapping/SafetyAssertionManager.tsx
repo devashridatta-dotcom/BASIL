@@ -83,7 +83,7 @@ export const SafetyAssertionManager: React.FunctionComponent<{
 
   const remove = async (id: number) => {
     try {
-      await request('/safety-assertions?id=' + id, 'DELETE')
+      await request('/safety-assertions', 'DELETE', { id })
       setMessage('Assertion deleted.'); setError(false); await refresh()
     } catch (e) { setError(true); setMessage(String(e)) }
   }
