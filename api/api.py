@@ -825,6 +825,8 @@ def split_section(_to_splits, _that_split, _work_item_type):
                     tmp_section[_Js].append(_to_split[_Js][j].copy())
                 for j in range(len(_to_split[_Ds])):
                     tmp_section[_Ds].append(_to_split[_Ds][j].copy())
+                for snippet in _to_split.get("snippets", []):
+                    tmp_section["snippets"].append(snippet.copy())
 
                 sections.append(tmp_section)
 
